@@ -28,13 +28,15 @@ _SCRIPT_RESERVA = """
 local nav = tonumber(redis.call('GET', KEYS[1]) or '0') + 1
 local ip = tonumber(redis.call('GET', KEYS[2]) or '0') + 1
 local limite_ip = tonumber(ARGV[1])
-local primeiro = tonumber(ARGV[2])
-local intervalo = tonumber(ARGV[3])
-local captcha_ok = ARGV[4] == '1'
+local intervalo = tonumber(ARGV[2])
+local captcha_ok = ARGV[3] == '1'
+local captcha_da_entrada = ARGV[4] == '1'
 local expira = tonumber(ARGV[5])
-local function exige(n) return n >= primeiro and (n - primeiro) % intervalo == 0 end
+local primeira = nav == 1
+local function exige(n) return n > 1 and (n - 1) % intervalo == 0 end
 if ip > limite_ip then return {'bloqueada', nav} end
-if (exige(nav) or exige(ip)) and not captcha_ok then return {'exige_captcha', nav} end
+if not (captcha_ok or (primeira and captcha_da_entrada))
+  and (primeira or exige(nav) or exige(ip)) then return {'exige_captcha', nav} end
 redis.call('SET', KEYS[1], nav)
 redis.call('EXPIREAT', KEYS[1], expira)
 redis.call('SET', KEYS[2], ip)
@@ -54,7 +56,13 @@ class RepositorioUpstash:
         self._redis._http._client.timeout = httpx.Timeout(tempo_limite_s)
 
     def reservar_tentativa(
-        self, dia: date, navegador: str, ip: str, captcha_ok: bool, expira_em: datetime
+        self,
+        dia: date,
+        navegador: str,
+        ip: str,
+        captcha_ok: bool,
+        captcha_da_entrada: bool,
+        expira_em: datetime,
     ) -> Reserva:
         try:
             situacao, numero_nav = self._redis.eval(
@@ -62,9 +70,9 @@ class RepositorioUpstash:
                 keys=[chave_navegador(dia, navegador), chave_ip(dia, ip)],
                 args=[
                     str(limites.LIMITE_IP),
-                    str(limites.PRIMEIRO_CAPTCHA),
                     str(limites.INTERVALO_CAPTCHA),
                     "1" if captcha_ok else "0",
+                    "1" if captcha_da_entrada else "0",
                     str(int(expira_em.timestamp())),
                 ],
             )

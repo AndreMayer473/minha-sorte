@@ -20,16 +20,18 @@ async function enviar(endereco, corpo) {
   return { ok: resposta.ok, dados };
 }
 
-// Só confere o apelido: não joga nem conta tentativa.
-export function conferirApelido(apelido) {
-  return enviar("/api/apelido", { apelido });
-}
-
-export function jogar(apelido, tokenCaptcha) {
+function enviarApelido(endereco, apelido, tokenCaptcha) {
   const corpo = { apelido };
   if (tokenCaptcha) corpo.token_captcha = tokenCaptcha;
-  return enviar("/api/tentativas", corpo);
+  return enviar(endereco, corpo);
 }
+
+// Só confere o apelido e o captcha da entrada: não joga nem conta tentativa.
+export const conferirApelido = (apelido, tokenCaptcha) =>
+  enviarApelido("/api/apelido", apelido, tokenCaptcha);
+
+export const jogar = (apelido, tokenCaptcha) =>
+  enviarApelido("/api/tentativas", apelido, tokenCaptcha);
 
 export async function buscarHistorico() {
   const resposta = await fetch("/api/historico");

@@ -28,10 +28,17 @@ class Reserva:
 
 class Repositorio(Protocol):
     def reservar_tentativa(
-        self, dia: date, navegador: str, ip: str, captcha_ok: bool, expira_em: datetime
+        self,
+        dia: date,
+        navegador: str,
+        ip: str,
+        captcha_ok: bool,
+        captcha_da_entrada: bool,
+        expira_em: datetime,
     ) -> Reserva:
         """Confere os limites e, se liberada, conta a tentativa — tudo numa operação atômica.
 
+        Os dois captchas estão explicados em `limites.avaliar`.
         Tentativa bloqueada ou sem captcha não é contada.
         """
         ...

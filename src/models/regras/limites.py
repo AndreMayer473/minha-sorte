@@ -9,8 +9,7 @@ from enum import Enum
 
 LIMITE_HISTORICO = 1  # só a 1ª tentativa do dia de cada navegador vale para o histórico
 TAMANHO_HISTORICO = 20  # o histórico mostra as últimas 20 do dia
-PRIMEIRO_CAPTCHA = 11  # 11ª, 21ª, 31ª...
-INTERVALO_CAPTCHA = 10
+INTERVALO_CAPTCHA = 20  # depois do captcha da entrada, na 21ª, 41ª, 61ª...
 LIMITE_IP = 100  # a 101ª tentativa do mesmo IP é bloqueada
 
 
@@ -26,17 +25,29 @@ def aparece_no_historico(numero_navegador: int) -> bool:
 
 
 def exige_captcha(numero: int) -> bool:
-    return numero >= PRIMEIRO_CAPTCHA and (numero - PRIMEIRO_CAPTCHA) % INTERVALO_CAPTCHA == 0
+    """21ª, 41ª, 61ª... A 1ª do navegador é tratada em `avaliar`, pelo captcha da entrada."""
+    return numero > 1 and (numero - 1) % INTERVALO_CAPTCHA == 0
 
 
 def ip_bloqueado(numero_ip: int) -> bool:
     return numero_ip > LIMITE_IP
 
 
-def avaliar(numero_navegador: int, numero_ip: int, captcha_ok: bool) -> Situacao:
-    """Decide a tentativa de número `numero_navegador` (no navegador) e `numero_ip` (no IP)."""
+def avaliar(
+    numero_navegador: int, numero_ip: int, captcha_ok: bool, captcha_da_entrada: bool
+) -> Situacao:
+    """Decide a tentativa de número `numero_navegador` (no navegador) e `numero_ip` (no IP).
+
+    `captcha_ok`: veio um captcha válido junto com esta tentativa.
+    `captcha_da_entrada`: o navegador confirmou o captcha hoje, ao clicar em
+    "Continuar". Só vale para a 1ª tentativa do dia; se valesse para as outras,
+    um captcha liberaria o dia inteiro.
+    """
     if ip_bloqueado(numero_ip):
         return Situacao.BLOQUEADA
-    if (exige_captcha(numero_navegador) or exige_captcha(numero_ip)) and not captcha_ok:
+    primeira = numero_navegador == 1
+    if captcha_ok or (primeira and captcha_da_entrada):
+        return Situacao.LIBERADA
+    if primeira or exige_captcha(numero_navegador) or exige_captcha(numero_ip):
         return Situacao.EXIGE_CAPTCHA
     return Situacao.LIBERADA

@@ -15,8 +15,8 @@ import { criarImagemDoSimbolo, criarMedalha } from "./imagens.js";
 const PAUSA_ANTES_DO_AVISO_MS = 800; // tempo de ver o que saiu antes de abrir um pop-up
 const INTERVALO_CONTADOR_MS = 10_000;
 const TEXTO_ANTES_DE_JOGAR = "A segunda etapa só acontece se sair um trio na primeira.";
-const MENSAGEM_CAPTCHA_FALHOU =
-  'Não foi possível confirmar que você não é um robô. Clique em "Jogar" para tentar de novo.';
+const mensagemCaptchaFalhou = (botao) =>
+  `Não foi possível confirmar que você não é um robô. Clique em "${botao}" para tentar de novo.`;
 const TEXTO_RESUMO_ETAPA1 = "Saiu na primeira etapa:";
 
 const $ = (id) => document.getElementById(id);
@@ -129,12 +129,16 @@ function mostrarErroGeral(mensagem) {
   el.erroGeral.hidden = false;
 }
 
-function pedirCaptcha(dados) {
+// O mesmo bloco serve aos dois passos: na entrada, abaixo do cartão do apelido;
+// no jogo, acima da máquina. `antesDe` diz onde ele entra.
+function pedirCaptcha(dados, { antesDe, aoConfirmar, aoFalhar }) {
+  antesDe.before(el.captcha);
   el.captchaMensagem.textContent = dados.mensagem;
   el.captchaConfirmar.hidden = dados.modo_captcha !== "local";
+  el.captchaConfirmar.onclick = () => aoConfirmar("local");
   el.captcha.hidden = false;
   if (dados.modo_captcha === "turnstile") {
-    captcha.mostrar(dados.chave_site_captcha, { aoConfirmar: tentar, aoFalhar: falharCaptcha });
+    captcha.mostrar(dados.chave_site_captcha, { aoConfirmar, aoFalhar });
   }
 }
 
@@ -143,9 +147,13 @@ function esconderCaptcha() {
   el.captcha.hidden = true;
 }
 
-function falharCaptcha() {
+function falharCaptchaDaEntrada() {
+  irParaIdentificacao(mensagemCaptchaFalhou("Continuar"));
+}
+
+function falharCaptchaDoJogo() {
   esconderCaptcha();
-  mostrarErroGeral(MENSAGEM_CAPTCHA_FALHOU);
+  mostrarErroGeral(mensagemCaptchaFalhou("Jogar"));
 }
 
 async function girarPrimeira(dados) {
@@ -249,8 +257,14 @@ async function tentar(tokenCaptcha) {
     } else if (dados.erro === "captcha_necessario") {
       // Token recusado: não mostra outro widget sozinho. Ele pode aprovar sem
       // clique, e a tela ficaria repetindo o pedido ao servidor sem parar.
-      if (tokenCaptcha) falharCaptcha();
-      else pedirCaptcha(dados);
+      if (tokenCaptcha) falharCaptchaDoJogo();
+      else {
+        pedirCaptcha(dados, {
+          antesDe: el.maquina,
+          aoConfirmar: tentar,
+          aoFalhar: falharCaptchaDoJogo,
+        });
+      }
     } else {
       mostrarErroGeral(dados.mensagem || MENSAGEM_SEM_CONEXAO);
     }
@@ -261,22 +275,34 @@ async function tentar(tokenCaptcha) {
   }
 }
 
-// A máquina só aparece depois que o servidor aceita o apelido.
-el.identificacao.addEventListener("submit", async (evento) => {
-  evento.preventDefault();
+// A máquina só aparece depois que o servidor aceita o apelido e o captcha. O
+// primeiro pedido vai sem token: se a pessoa já confirmou hoje, entra direto; se
+// não, o servidor pede o captcha, e o pedido se repete com o token.
+async function identificar(tokenCaptcha) {
   if (el.continuar.disabled) return; // já está conferindo
   const digitado = validarApelido(el.apelido.value);
   if (!digitado) {
     irParaIdentificacao(MENSAGEM_APELIDO_INVALIDO);
     return;
   }
+  limparTela();
   el.continuar.disabled = true;
   let erro = null;
   try {
-    const { ok, dados } = await conferirApelido(digitado);
+    const { ok, dados } = await conferirApelido(digitado, tokenCaptcha);
     // Um Wi-Fi com tela de login responde 200 com outra página: sem apelido, não vale.
     if (ok && dados.apelido) apelido = dados.apelido;
-    else erro = dados.mensagem || MENSAGEM_SEM_CONEXAO;
+    else if (dados.erro === "captcha_necessario" && !tokenCaptcha) {
+      pedirCaptcha(dados, {
+        antesDe: el.jogo,
+        aoConfirmar: identificar,
+        aoFalhar: falharCaptchaDaEntrada,
+      });
+      return;
+    } else if (dados.erro === "captcha_necessario") {
+      // Token recusado: espera um novo clique, como em `tentar`.
+      erro = mensagemCaptchaFalhou("Continuar");
+    } else erro = dados.mensagem || MENSAGEM_SEM_CONEXAO;
   } catch {
     erro = MENSAGEM_SEM_CONEXAO;
   } finally {
@@ -284,6 +310,11 @@ el.identificacao.addEventListener("submit", async (evento) => {
   }
   if (erro) irParaIdentificacao(erro);
   else irParaJogo();
+}
+
+el.identificacao.addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  identificar();
 });
 
 el.trocar.addEventListener("click", () => irParaIdentificacao());
@@ -303,8 +334,6 @@ el.avisoHistorico.addEventListener("close", () => {
   contador.atualizar();
   el.jogar.focus({ preventScroll: true });
 });
-
-el.captchaConfirmar.addEventListener("click", () => tentar("local"));
 
 el.botaoDetalhe.addEventListener("click", () => {
   const abrir = el.detalhe.hidden;

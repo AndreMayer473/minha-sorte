@@ -21,13 +21,19 @@ class RepositorioEmMemoria:
         self._historicos: dict[str, list[dict]] = {}
 
     def reservar_tentativa(
-        self, dia: date, navegador: str, ip: str, captcha_ok: bool, expira_em: datetime
+        self,
+        dia: date,
+        navegador: str,
+        ip: str,
+        captcha_ok: bool,
+        captcha_da_entrada: bool,
+        expira_em: datetime,
     ) -> Reserva:
         k_nav, k_ip = chave_navegador(dia, navegador), chave_ip(dia, ip)
         with self._trava:
             numero_nav = self._contagens.get(k_nav, 0) + 1
             numero_ip = self._contagens.get(k_ip, 0) + 1
-            situacao = limites.avaliar(numero_nav, numero_ip, captcha_ok)
+            situacao = limites.avaliar(numero_nav, numero_ip, captcha_ok, captcha_da_entrada)
             if situacao is Situacao.LIBERADA:
                 self._contagens[k_nav] = numero_nav
                 self._contagens[k_ip] = numero_ip

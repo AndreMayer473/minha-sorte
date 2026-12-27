@@ -24,17 +24,18 @@
       <button id="continuar" type="submit" class="botao-primario">Continuar</button>
     </form>
 
+    <!-- O captcha dos dois passos: no jogo, app.js o leva para cima da máquina -->
+    <div id="captcha" class="captcha" hidden>
+      <p id="captcha-mensagem" class="aviso" role="alert"></p>
+      <button id="captcha-confirmar" type="button" class="botao-secundario" hidden>Confirmar (modo local)</button>
+      <div id="captcha-widget" hidden></div>
+    </div>
+
     <!-- Passo 2: o jogo -->
     <section id="jogo" class="jogo" aria-label="Jogo" hidden>
       <div class="jogador">
         <p class="jogador__texto">Jogando como <strong id="jogador-nome"></strong></p>
         <button id="trocar" type="button" class="botao-texto">Trocar</button>
-      </div>
-
-      <div id="captcha" class="captcha" hidden>
-        <p id="captcha-mensagem" class="aviso" role="alert"></p>
-        <button id="captcha-confirmar" type="button" class="botao-secundario" hidden>Confirmar (modo local)</button>
-        <div id="captcha-widget" hidden></div>
       </div>
 
       <div id="maquina" class="maquina">

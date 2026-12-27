@@ -45,6 +45,23 @@ def test_cookie_com_caractere_nao_ascii_e_recusado_sem_erro():
     assert identificacao.verificar("ção.carimbo", CHAVE) is None
 
 
+def test_prova_do_captcha_so_vale_para_o_mesmo_navegador_e_dia():
+    hoje, amanha = date(2026, 12, 27), date(2026, 12, 28)
+    prova = identificacao.provar_captcha("abc", hoje, CHAVE)
+    assert identificacao.captcha_provado(prova, "abc", hoje, CHAVE)
+    assert not identificacao.captcha_provado(prova, "outro", hoje, CHAVE)
+    assert not identificacao.captcha_provado(prova, "abc", amanha, CHAVE)
+    assert not identificacao.captcha_provado(prova, "abc", hoje, b"outra-chave")
+    for falsa in ("", "é", prova[:-1]):
+        assert not identificacao.captcha_provado(falsa, "abc", hoje, CHAVE)
+
+
+def test_prova_do_captcha_nao_serve_de_cookie_do_navegador():
+    hoje = date(2026, 12, 27)
+    prova = identificacao.provar_captcha("abc", hoje, CHAVE)
+    assert identificacao.verificar(f"captcha.{hoje.isoformat()}.abc.{prova}", CHAVE) is None
+
+
 def _hash(ip):
     return identificacao.hash_do_ip(ip, date(2026, 12, 27), CHAVE)
 

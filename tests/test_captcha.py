@@ -93,7 +93,7 @@ def test_fluxo_na_api(cliente, app_de_teste, monkeypatch):
     def jogar(**extra):
         return cliente.post("/api/tentativas", json={"apelido": "Ana", **extra})
 
-    for _ in range(10):
+    for _ in range(20):
         assert jogar().status_code == 200
     pedido = jogar()
     assert pedido.status_code == 403
@@ -111,4 +111,14 @@ def test_fluxo_na_api(cliente, app_de_teste, monkeypatch):
     assert r.json()["mensagem"] == MENSAGENS_DE_ERRO["indisponivel"]
 
     _cloudflare_responde(monkeypatch, httpx.Response(200, json={"success": True}))
-    assert jogar(token_captcha="tok").json()["numero_tentativa"] == 11
+    assert jogar(token_captcha="tok").json()["numero_tentativa"] == 21
+
+
+def test_entrada_com_a_cloudflare_fora_do_ar_nao_deixa_passar(
+    cliente_na_porta, app_de_teste, monkeypatch
+):
+    app_de_teste.dependency_overrides[obter_captcha] = lambda: turnstile
+    _cloudflare_responde(monkeypatch, httpx.ConnectError("fora do ar"))
+    r = cliente_na_porta.post("/api/apelido", json={"apelido": "Ana", "token_captcha": "tok"})
+    assert r.status_code == 503
+    assert "set-cookie" not in r.headers

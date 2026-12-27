@@ -24,7 +24,7 @@ def banco_travado():
 @pytest.mark.parametrize(
     "operacao",
     [
-        lambda r: r.reservar_tentativa(HOJE, "nav", "ip", False, EXPIRA),
+        lambda r: r.reservar_tentativa(HOJE, "nav", "ip", False, False, EXPIRA),
         lambda r: r.registrar_no_historico(HOJE, {"apelido": "Ana"}, EXPIRA),
         lambda r: r.ler_historico(HOJE),
     ],

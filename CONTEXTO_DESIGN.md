@@ -190,14 +190,15 @@ página volta ao passo 1.
 **Passo 1, identificação:** cartão com o campo de apelido, o aviso de
 privacidade (literal na 7.9 do código) e o botão "Continuar" (Enter também
 continua). A máquina fica escondida. Ao continuar, o servidor confere o
-apelido (o botão fica desativado enquanto isso); só se ele aceitar a máquina
-aparece, e o foco vai para "Jogar".
+apelido (o botão fica desativado enquanto isso) e pede o captcha (4.5), que
+aparece logo abaixo do cartão, que continua na tela. Confirmado, a máquina
+aparece sozinha, e o foco vai para "Jogar".
 
 **Passo 2, jogo,** de cima para baixo:
 
 1. Barra "Jogando como X", com o botão de texto "Trocar" (volta ao passo 1;
    desativado durante a jogada).
-2. Captcha, só quando o servidor pede (4.5).
+2. Captcha no jogo, só quando o servidor pede (4.5).
 3. Máquina: gabinete com os 3 rolos, as placas na base e a alavanca à
    direita; a estrela, só na raríssima, sobreposta ao topo.
 4. Botão "Jogar", logo abaixo da máquina e com a mesma largura.
@@ -299,12 +300,16 @@ Textos: seções 7.5 e 7.6 do `CONTEXTO_CODIGO.md`.
 - Apelido inválido (conferido na tela ou recusado pelo servidor) ou bloqueado
   pelo filtro de palavrões (só o servidor confere, ao clicar em "Continuar" e de novo
   ao jogar), ou sem resposta do servidor: volta ou fica no passo 1, com a mensagem de erro abaixo do campo, que recebe o foco.
-- Captcha: aparece entre a barra "Jogando como" e a máquina, só quando o
-  servidor pedir, com a mensagem em estilo de aviso.
+- Captcha: só quando o servidor pede, com a mensagem em estilo de aviso. O mesmo
+  bloco serve aos dois passos (`pedirCaptcha` em `public/js/app.js` o move): na
+  entrada, abaixo do cartão do apelido; no jogo, entre a barra "Jogando como" e
+  a máquina.
   - Modo turnstile: o widget da Cloudflare aparece sob a mensagem, em
     português, tema claro, largura total (compacto abaixo de 300 px).
-    Confirmado, a jogada segue sozinha. Se falhar, o widget some e aparece como
-    erro geral: `Não foi possível confirmar que você não é um robô. Clique em "Jogar" para tentar de novo.`
+    Confirmado, a entrada ou a jogada segue sozinha. Se falhar, o widget some e
+    aparece `Não foi possível confirmar que você não é um robô. Clique em "Jogar" para tentar de novo.`
+    como erro geral; na entrada, a mensagem sai no campo do apelido, com
+    `Clique em "Continuar"` no lugar de `Clique em "Jogar"`.
   - Modo local, só no PC: botão secundário "Confirmar (modo local)".
 - Bloqueio por IP e falha do servidor: mensagem de erro no lugar do cartão de
   resultado, sem rolos girando.
@@ -379,6 +384,10 @@ ajustado pelo usuário sem conflito.
   aparece depois (26/12/2026). → 4.1.
 - **O apelido é conferido ao clicar em "Continuar"**; recusado, a máquina nem
   aparece (27/12/2026). → 4.1, 4.5.
+- **O primeiro captcha vem logo depois do apelido e do "Continuar"**, antes de a
+  máquina aparecer (27/12/2026). → 4.1, 4.5.
+- **Depois da entrada, o captcha volta a cada 20 jogadas** (regra na 7.8 do
+  código); não voltar a 10 (27/12/2026). → 4.5.
 - **Um lugar só fala da etapa:** repetir "Etapa 1" e "Etapa 2" na tela era
   redundante; não voltar a isso (26/12/2026). → 4.2.
 - **Um clique em "Jogar" por etapa:** a primeira dá o resultado; com trio, um

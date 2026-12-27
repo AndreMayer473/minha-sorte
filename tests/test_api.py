@@ -8,8 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.config import Config
-from src.controllers.dependencias import obter_config, obter_repositorio
-from src.controllers.tentativas import COOKIE_NAVEGADOR
+from src.controllers.dependencias import obter_captcha, obter_config, obter_repositorio
+from src.controllers.navegador import COOKIE_CAPTCHA, COOKIE_NAVEGADOR
 from src.models.dados.repositorio import ErroDeDados
 from src.models.regras import sorteio
 from src.models.regras.dia import FUSO
@@ -58,21 +58,25 @@ def test_segunda_etapa_so_vem_com_trio_na_primeira(
     assert cliente.get("/api/historico").json()["itens"] == [dados["item_historico"]]
 
 
-def test_cookie_do_navegador_e_httponly_secure_samesite(cliente):
-    r = jogar(cliente)
-    cabecalho = r.headers["set-cookie"].lower()
-    assert f"{COOKIE_NAVEGADOR}=" in cabecalho
-    assert "httponly" in cabecalho and "secure" in cabecalho and "samesite=lax" in cabecalho
+def test_cookies_sao_httponly_secure_samesite(cliente_na_porta, entrar):
+    cabecalhos = entrar(cliente_na_porta).headers.get_list("set-cookie")
+    assert [c.split("=")[0] for c in cabecalhos] == [COOKIE_NAVEGADOR, COOKIE_CAPTCHA]
+    for cabecalho in cabecalhos:
+        cabecalho = cabecalho.lower()
+        assert "httponly" in cabecalho and "secure" in cabecalho and "samesite=lax" in cabecalho
 
 
 def test_cookie_alterado_e_recusado(cliente):
     jogar(cliente)
     valor = cliente.cookies[COOKIE_NAVEGADOR]
     cliente.cookies.clear()
-    cliente.cookies.set(COOKIE_NAVEGADOR, "outro" + valor)  # código trocado, carimbo antigo
-    r = jogar(cliente)
-    assert r.status_code == 400
-    assert r.json()["erro"] == "cookie_invalido"
+    for rota in ("/api/apelido", "/api/tentativas"):
+        cliente.cookies.set(COOKIE_NAVEGADOR, "outro" + valor)  # código trocado, carimbo antigo
+        r = cliente.post(rota, json={"apelido": "Ana"})
+        assert r.status_code == 400
+        assert r.json()["erro"] == "cookie_invalido"
+        assert f'{COOKIE_NAVEGADOR}=""' in r.headers["set-cookie"]  # apagado
+        cliente.cookies.clear()
 
 
 # --- A API recusa resultado vindo do navegador ------------------------------
@@ -95,7 +99,7 @@ def test_api_recusa_resultado_ou_categoria_do_navegador(cliente, campo):
     assert jogar(cliente).json()["numero_tentativa"] == 1
 
 
-# --- Limites: histórico, captcha (11ª, 21ª...) e 100 por IP -----------------
+# --- Limites: histórico, captcha (entrada, 21ª, 41ª...) e 100 por IP --------
 
 
 def test_so_a_primeira_tentativa_do_dia_entra_no_historico(cliente, sempre_trio):
@@ -117,11 +121,11 @@ def test_primeira_sem_trio_tambem_entra_no_historico(cliente, monkeypatch):
     assert [i["frase"] for i in itens] == ['Ana está "sem sorte"']
 
 
-def test_tentativas_10_11_e_21_e_o_captcha(cliente):
-    for numero in range(1, 11):
+def test_tentativas_20_21_e_41_e_o_captcha(cliente):
+    for numero in range(1, 21):
         assert jogar(cliente).json()["numero_tentativa"] == numero
 
-    # 11ª: pede captcha, sem sortear e sem contar (pedir de novo dá o mesmo).
+    # 21ª: pede captcha, sem sortear e sem contar (pedir de novo dá o mesmo).
     for _ in range(2):
         r = jogar(cliente)
         assert r.status_code == 403
@@ -133,12 +137,28 @@ def test_tentativas_10_11_e_21_e_o_captcha(cliente):
         }
 
     assert jogar(cliente, token_captcha="token-errado").status_code == 403
-    assert jogar(cliente, token_captcha="local").json()["numero_tentativa"] == 11
-
-    for numero in range(12, 21):
-        assert jogar(cliente).json()["numero_tentativa"] == numero
-    assert jogar(cliente).status_code == 403  # 21ª
     assert jogar(cliente, token_captcha="local").json()["numero_tentativa"] == 21
+
+    for numero in range(22, 41):
+        assert jogar(cliente).json()["numero_tentativa"] == numero
+    assert jogar(cliente).status_code == 403  # 41ª
+    assert jogar(cliente, token_captcha="local").json()["numero_tentativa"] == 41
+
+
+def test_primeira_tentativa_exige_o_captcha_da_entrada(cliente_na_porta, entrar):
+    # Pular a entrada pelo F12 não adianta: sem a prova, a 1ª não sai nem conta.
+    for _ in range(2):
+        assert jogar(cliente_na_porta).json()["erro"] == "captcha_necessario"
+    assert cliente_na_porta.get("/api/historico").json()["itens"] == []
+    assert entrar(cliente_na_porta).status_code == 200
+    assert jogar(cliente_na_porta).json()["numero_tentativa"] == 1
+
+
+def test_prova_do_captcha_de_outro_navegador_nao_serve(cliente, novo_cliente):
+    outro = novo_cliente()
+    outro.cookies.set(COOKIE_CAPTCHA, cliente.cookies[COOKIE_CAPTCHA], domain="testserver.local")
+    assert len([c for c in outro.cookies.jar if c.name == COOKIE_CAPTCHA]) == 1
+    assert jogar(outro).status_code == 403
 
 
 def test_limite_de_100_por_ip_bloqueia_a_101(novo_cliente):
@@ -154,10 +174,14 @@ def test_limite_de_100_por_ip_bloqueia_a_101(novo_cliente):
 
 
 def test_captcha_tambem_vale_pela_contagem_do_ip(novo_cliente):
-    for _ in range(10):
+    repetente = novo_cliente(ip="192.0.2.1")
+    assert jogar(repetente).status_code == 200
+    for _ in range(19):
         assert jogar(novo_cliente(ip="192.0.2.1")).status_code == 200
-    # 11ª do IP, mesmo sendo a 1ª deste navegador.
-    assert jogar(novo_cliente(ip="192.0.2.1")).status_code == 403
+    # 21ª do IP, mesmo sendo só a 2ª deste navegador.
+    assert jogar(repetente).status_code == 403
+    # Quem acabou de confirmar na entrada não confirma de novo.
+    assert jogar(novo_cliente(ip="192.0.2.1")).status_code == 200
 
 
 # --- Requisições simultâneas ------------------------------------------------
@@ -172,7 +196,9 @@ def test_reservas_simultaneas_nao_burlam_o_limite(repositorio):
 
     def reservar():
         largada.wait()  # as 40 saem juntas
-        reserva = repositorio.reservar_tentativa(dia, "nav", "ip", False, expira)
+        reserva = repositorio.reservar_tentativa(
+            dia, "nav", "ip", captcha_ok=False, captcha_da_entrada=True, expira_em=expira
+        )
         with trava:
             reservas.append(reserva)
 
@@ -183,14 +209,14 @@ def test_reservas_simultaneas_nao_burlam_o_limite(repositorio):
         t.join()
 
     liberadas = [r for r in reservas if r.situacao is Situacao.LIBERADA]
-    assert len(liberadas) == 10  # a 11ª exige captcha, e nenhuma passou junto
-    assert sorted(r.numero_navegador for r in liberadas) == list(range(1, 11))
+    assert len(liberadas) == 20  # a 21ª exige captcha, e nenhuma passou junto
+    assert sorted(r.numero_navegador for r in liberadas) == list(range(1, 21))
 
 
 def test_cliques_simultaneos_na_api(cliente, app_de_teste):
     jogar(cliente)  # cria o cookie
     cookie = cliente.cookies[COOKIE_NAVEGADOR]
-    largada = threading.Barrier(15)
+    largada = threading.Barrier(25)
     codigos = []
     trava = threading.Lock()
 
@@ -202,12 +228,12 @@ def test_cliques_simultaneos_na_api(cliente, app_de_teste):
             with trava:
                 codigos.append(r.status_code)
 
-    threads = [threading.Thread(target=clicar) for _ in range(15)]
+    threads = [threading.Thread(target=clicar) for _ in range(25)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
-    assert codigos.count(200) == 9  # 2ª à 10ª
+    assert codigos.count(200) == 19  # 2ª à 20ª
     assert codigos.count(403) == 6
 
 
@@ -222,9 +248,13 @@ def test_virada_da_meia_noite_zera_contagens_e_historico(cliente, relogio):
 
     relogio.momento += timedelta(seconds=15)  # 00:00:05 do dia 27 em São Paulo
     assert len(cliente.get("/api/historico").json()["itens"]) == 0
-    r = jogar(cliente).json()
+    # Dia novo, captcha novo: o da entrada valia só para ontem.
+    assert jogar(cliente).status_code == 403
+    r = jogar(cliente, token_captcha="local").json()
     assert r["numero_tentativa"] == 1
     assert r["item_historico"] is not None
+    # Confirmou no jogo: ao recarregar a página, entra sem confirmar de novo.
+    assert cliente.post("/api/apelido", json={"apelido": "Ana"}).status_code == 200
 
 
 def test_dia_segue_sao_paulo_e_nao_utc(cliente, relogio):
@@ -355,10 +385,10 @@ def test_sorteio_so_acontece_depois_de_liberada(cliente, monkeypatch):
         return original()
 
     monkeypatch.setattr("src.controllers.tentativas.sortear_tentativa", contar)
-    for _ in range(10):
+    for _ in range(20):
         jogar(cliente)
-    jogar(cliente)  # 11ª sem captcha
-    assert len(chamadas) == 10
+    jogar(cliente)  # 21ª sem captcha
+    assert len(chamadas) == 20
 
 
 # --- Giro e falha ao gravar o histórico -------------------------------------
@@ -386,12 +416,13 @@ class RepositorioQueFalhaNoHistorico:
 
 
 def test_falha_ao_gravar_historico_responde_indisponivel_com_cookie(
-    cliente, app_de_teste, repositorio
+    cliente_na_porta, app_de_teste, repositorio
 ):
+    cliente = cliente_na_porta
     app_de_teste.dependency_overrides[obter_repositorio] = lambda: RepositorioQueFalhaNoHistorico(
         repositorio
     )
-    r = jogar(cliente)
+    r = jogar(cliente, token_captcha="local")
     assert r.status_code == 503
     assert r.json()["mensagem"] == MENSAGENS_DE_ERRO["indisponivel"]
     assert "registrad" not in r.json()["mensagem"]  # não afirma que nada foi contado
@@ -400,15 +431,48 @@ def test_falha_ao_gravar_historico_responde_indisponivel_com_cookie(
     assert jogar(cliente).json()["numero_tentativa"] == 2  # a 1ª ficou contada
 
 
-# --- Conferência do apelido ao clicar em "Continuar" (7.9) -------------------
+# --- Entrada: apelido e captcha ao clicar em "Continuar" (7.8 e 7.9) ---------
 
 
-def test_conferir_apelido_aceito_nao_conta_tentativa(cliente):
-    r = cliente.post("/api/apelido", json={"apelido": "  João   Silva "})
+def test_entrada_pede_o_captcha_uma_vez_por_dia(cliente_na_porta, relogio):
+    def continuar(**extra):
+        return cliente_na_porta.post("/api/apelido", json={"apelido": "  João   Silva ", **extra})
+
+    for extra in ({}, {"token_captcha": "token-errado"}):
+        r = continuar(**extra)
+        assert r.status_code == 403
+        assert r.json() == {
+            "erro": "captcha_necessario",
+            "mensagem": MENSAGENS_DE_ERRO["captcha_necessario"],
+            "modo_captcha": "local",
+            "chave_site_captcha": None,
+        }
+        assert "set-cookie" not in r.headers
+
+    r = continuar(token_captcha="local")
+    assert (r.status_code, r.json()) == (200, {"apelido": "João Silva"})
+
+    # Recarregou a página ou trocou o apelido: entra direto, sem cookie novo.
+    r = continuar()
     assert (r.status_code, r.json()) == (200, {"apelido": "João Silva"})
     assert "set-cookie" not in r.headers
-    assert cliente.get("/api/historico").json()["itens"] == []
-    assert jogar(cliente).json()["numero_tentativa"] == 1
+
+    # Nada disso contou tentativa.
+    assert cliente_na_porta.get("/api/historico").json()["itens"] == []
+    assert jogar(cliente_na_porta).json()["numero_tentativa"] == 1
+
+    relogio.momento += timedelta(days=1)
+    assert continuar().status_code == 403
+
+
+def test_apelido_recusado_nao_gasta_o_captcha(cliente_na_porta, app_de_teste):
+    class CaptchaProibido:
+        def validar(self, token):
+            raise AssertionError("consultou o captcha")
+
+    app_de_teste.dependency_overrides[obter_captcha] = lambda: CaptchaProibido()
+    r = cliente_na_porta.post("/api/apelido", json={"apelido": "puta", "token_captcha": "local"})
+    assert r.json()["erro"] == "apelido_bloqueado"
 
 
 @pytest.mark.parametrize(

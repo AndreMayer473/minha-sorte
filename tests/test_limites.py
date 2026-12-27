@@ -14,13 +14,13 @@ def test_aparece_no_historico(numero, esperado):
 @pytest.mark.parametrize(
     ("numero", "esperado"),
     [
-        (1, False),
-        (10, False),
-        (11, True),
-        (12, False),
+        (1, False),  # a 1ª do navegador é a do captcha da entrada (test_avaliar)
+        (11, False),
         (20, False),
         (21, True),
-        (31, True),
+        (22, False),
+        (40, False),
+        (41, True),
         (101, True),
     ],
 )
@@ -28,10 +28,31 @@ def test_exige_captcha(numero, esperado):
     assert limites.exige_captcha(numero) is esperado
 
 
-def test_avaliar():
-    assert limites.avaliar(10, 10, False) is Situacao.LIBERADA
-    assert limites.avaliar(11, 11, False) is Situacao.EXIGE_CAPTCHA
-    assert limites.avaliar(11, 11, True) is Situacao.LIBERADA
-    assert limites.avaliar(5, 21, False) is Situacao.EXIGE_CAPTCHA  # pelo IP
-    assert limites.avaliar(5, 100, False) is Situacao.LIBERADA
-    assert limites.avaliar(5, 101, True) is Situacao.BLOQUEADA  # captcha não libera
+LIBERADA, EXIGE, BLOQUEADA = Situacao.LIBERADA, Situacao.EXIGE_CAPTCHA, Situacao.BLOQUEADA
+
+
+@pytest.mark.parametrize(
+    ("navegador", "ip", "captcha_ok", "da_entrada", "esperado"),
+    [
+        # A 1ª do navegador exige um captcha: o da entrada ou um junto com ela.
+        (1, 1, False, False, EXIGE),
+        (1, 1, False, True, LIBERADA),
+        (1, 1, True, False, LIBERADA),
+        # Quem acabou de confirmar na entrada não confirma de novo pela conta do IP.
+        (1, 21, False, True, LIBERADA),
+        # Da 2ª à 20ª, livre. Trocar de rede (1ª daquele IP) não pede captcha.
+        (2, 2, False, False, LIBERADA),
+        (20, 20, False, False, LIBERADA),
+        (5, 1, False, False, LIBERADA),
+        # Na 21ª, o captcha da entrada não serve mais.
+        (21, 21, False, True, EXIGE),
+        (21, 21, True, False, LIBERADA),
+        (5, 21, False, True, EXIGE),  # pelo IP
+        # 100 por IP: captcha nenhum libera a 101ª.
+        (5, 100, False, False, LIBERADA),
+        (1, 101, True, True, BLOQUEADA),
+        (5, 101, True, True, BLOQUEADA),
+    ],
+)
+def test_avaliar(navegador, ip, captcha_ok, da_entrada, esperado):
+    assert limites.avaliar(navegador, ip, captcha_ok, da_entrada) is esperado

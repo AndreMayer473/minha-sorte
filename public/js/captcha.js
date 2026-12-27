@@ -1,6 +1,6 @@
 // Widget do Cloudflare Turnstile. O script da Cloudflare só é baixado quando o
-// servidor pede o captcha: quem joga pouco nunca o carrega. Quem decide se o
-// token vale é o servidor (invariante 11).
+// servidor pede o captcha: quem só olha o histórico não o carrega. Quem decide se
+// o token vale é o servidor (invariante 11).
 
 // A Cloudflare exige este endereço exato (não copiar o arquivo para o site).
 const URL_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";

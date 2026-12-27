@@ -36,6 +36,15 @@ def test_apelido_recusado_volta_para_a_identificacao():
         assert f'dados.erro === "{codigo}"' in app
 
 
+def test_captcha_da_entrada_vem_antes_da_maquina():
+    # CONTEXTO_DESIGN.md, 7.2: logo após "Continuar", antes de o jogo aparecer.
+    assert HTML.index('id="continuar"') < HTML.index('id="captcha"') < HTML.index('id="jogo"')
+    assert re.search(r'<div id="captcha"[^>]* hidden>', HTML)
+    app = _js("app.js")
+    assert re.search(r"antesDe: el\.jogo,\s+aoConfirmar: identificar,", app)
+    assert re.search(r"antesDe: el\.maquina,\s+aoConfirmar: tentar,", app)
+
+
 def test_historico_reconhece_o_plural_de_cada_simbolo():
     # O desenho do trio no histórico é escolhido pelo plural que está na frase.
     bloco = re.search(r"SIMBOLO_DO_PLURAL = \{(.*?)\}", _js("historico.js"), re.S).group(1)

@@ -64,15 +64,33 @@ def app_de_teste(repositorio, relogio):
 
 
 @pytest.fixture
-def cliente(app_de_teste):
+def entrar():
+    """O clique em "Continuar", com o captcha confirmado."""
+
+    def clicar(cliente):
+        return cliente.post("/api/apelido", json={"apelido": "Ana", "token_captcha": "local"})
+
+    return clicar
+
+
+@pytest.fixture
+def cliente_na_porta(app_de_teste):
+    """Navegador que acabou de abrir o site: sem cookie e sem captcha."""
     # base_url https: o cookie é Secure e só volta em HTTPS, como no site real.
     with TestClient(app_de_teste, base_url="https://testserver") as c:
         yield c
 
 
 @pytest.fixture
-def novo_cliente(app_de_teste):
-    """Fábrica de clientes: cada um é um navegador diferente (cookie próprio)."""
+def cliente(cliente_na_porta, entrar):
+    """Navegador que já passou pela entrada."""
+    entrar(cliente_na_porta)
+    return cliente_na_porta
+
+
+@pytest.fixture
+def novo_cliente(app_de_teste, entrar):
+    """Fábrica de clientes: cada um é um navegador diferente, que já passou pela entrada."""
     abertos = []
 
     def criar(ip: str = "203.0.113.7") -> TestClient:
@@ -81,6 +99,7 @@ def novo_cliente(app_de_teste):
             base_url="https://testserver",
             headers={"x-vercel-forwarded-for": ip},
         )
+        entrar(c)
         abertos.append(c)
         return c
 

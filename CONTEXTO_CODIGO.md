@@ -81,23 +81,26 @@ a regra vigente é a deste arquivo e do de design.
   `minha-sorte.vercel.app` é de terceiros). Repositório público:
   https://github.com/AndreMayer473/minha-sorte. Função e Upstash em São Paulo
   (`gru1`), planos gratuitos.
-- **Captcha (Turnstile) no ar.**
+- **Captcha (Turnstile) no ar.** A regra do captcha na entrada e a cada 20
+  jogadas (7.8) **ainda não foi publicada**.
 - Testado ao vivo em 27/12/2026, só com pedidos recusados: campo extra e texto
   malformado (422), cookie e token de captcha inventados, palavrão, histórico
   com parâmetro ou `Authorization` (400), `/docs` (404) e cabeçalhos do
   `vercel.json`.
 - **Filtro de palavrões no ar (7.9)**; versão reforçada publicada em 27/12/2026.
 - Testado ao vivo em 27/12/2026: chaves da Vercel aceitas, token falso recusado
-  (403), captcha pedido também pela contagem do IP (na 8ª jogada de um
-  navegador novo) e, conferido pelo usuário, a cada 10 jogadas.
+  (403) e captcha pedido também pela contagem do IP.
 - Testado ao vivo em 27/12/2026, com 3 jogadas: `public/index.html` em `/`,
   imports `src.…`, variáveis `KV_REST_API_*`, script Lua, `MULTI`, contagem por
   navegador, só a 1ª jogada no histórico e cookie HttpOnly/Secure. Jogada em
   0,1 a 0,3 s.
-- Medido em 27/12/2026: 615 testes passando em cerca de 5 s.
-- Medido em 27/12/2026 no Chrome headless, com as chaves de teste do
-  Turnstile: aprovação (360 e 320 px), falha do widget, recusa pelo servidor
-  (sem repetição infinita) e desafio interativo.
+- Medido em 27/12/2026: 634 testes passando em cerca de 6 s.
+- Medido em 27/12/2026 no Chrome headless, com o captcha local e com as chaves
+  de teste do Turnstile (360 e 320 px): entrada, 21ª jogada, widget que falha e
+  token recusado, sem repetição. Com as chaves de teste, também o desafio
+  interativo.
+- Medido em 27/12/2026: o script Lua decide igual a `limites.avaliar` em 67.600
+  combinações.
 - Medido em 26/12/2026 no Chrome headless: tela percorrida em 360, 320 e
   1200 px de largura, sem rolagem horizontal.
 - Medido em 26/12/2026 no servidor local, com curl: páginas 200, tentativa
@@ -152,7 +155,9 @@ por padrão.
   jogo não podem passar a precisar (invariante 15).
 - `tests/conftest.py` troca as dependências (`app.dependency_overrides`):
   repositório em memória, captcha local, relógio controlável. O cliente usa
-  `base_url` https, porque o cookie é Secure.
+  `base_url` https, porque o cookie é Secure. Os clientes `cliente` e
+  `novo_cliente` já passaram pela entrada (7.8); `cliente_na_porta` acabou de
+  abrir o site; `entrar` faz o "Continuar" com captcha.
 
 | Arquivo de teste | O que cobre |
 |---|---|
@@ -165,9 +170,9 @@ por padrão.
 | `tests/test_limites.py` | Limites do histórico, do captcha e do IP |
 | `tests/test_dia.py` | Dia e meia-noite de São Paulo |
 | `tests/test_apelido.py` | Formato do apelido |
-| `tests/test_identificacao.py` | Cookie assinado e HMAC do IP |
+| `tests/test_identificacao.py` | Cookie assinado, prova do captcha e HMAC do IP |
 | `tests/test_filtro_apelido.py` | Filtro de palavrões: nomes que passam, palavrões e disfarces recusados, e toda palavra da lista é recusada |
-| `tests/test_tela.py` | Aviso de privacidade no HTML com o texto literal, antes do jogo; mensagem de apelido inválido igual à do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, contador escondido no início, aviso do histórico só na primeira do dia sem trio, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, um SVG por símbolo, JS sem `innerHTML`, cor hex só no `:root` do CSS |
+| `tests/test_tela.py` | Aviso de privacidade no HTML com o texto literal, antes do jogo; mensagem de apelido inválido igual à do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, contador escondido no início, aviso do histórico só na primeira do dia sem trio, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, captcha da entrada antes da máquina, um SVG por símbolo, JS sem `innerHTML`, cor hex só no `:root` do CSS |
 
 ## 4. Topologia dos arquivos
 
@@ -185,8 +190,9 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `vercel.json` | Cabeçalhos de segurança do site (seção 6) | existe |
 | `src/config.py` | `Config`, `ErroDeConfiguracao`, `carregar()`: variáveis de ambiente (seção 3) | existe |
 | `src/controllers/dependencias.py` | `obter_config`, `obter_repositorio`, `obter_captcha`, `obter_agora`: injeção de dependência do FastAPI | existe |
-| `src/controllers/tentativas.py` | `POST /api/tentativas`, `PedidoTentativa`, cookie `ms_navegador`, leitura do IP | existe |
-| `src/controllers/apelido.py` | `POST /api/apelido` e `conferir(texto)`, usada também em `tentativas.py` | existe |
+| `src/controllers/tentativas.py` | `POST /api/tentativas`, `PedidoTentativa`, leitura do IP | existe |
+| `src/controllers/apelido.py` | `POST /api/apelido` (a entrada: apelido e captcha), `PedidoApelido` e `conferir(texto)`, usada também em `tentativas.py` | existe |
+| `src/controllers/navegador.py` | Cookies `ms_navegador` e `ms_captcha` e as respostas que os levam: `identificar`, `confirmou_captcha_hoje`, `responder`, `recusar_cookie`, `pedir_captcha`; usado por `apelido.py` e `tentativas.py` | existe |
 | `src/controllers/historico.py` | `GET /api/historico` e o cache de 10 s | existe |
 | `src/models/regras/` | Regras puras, sem rede (abaixo) | existe |
 | `src/models/regras/limites.py` | Constantes dos limites, `Situacao`, `avaliar`, `exige_captcha`, `aparece_no_historico` | existe |
@@ -194,7 +200,7 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `src/models/regras/apelido.py` | `normalizar`, `validar` (só o formato) | existe |
 | `src/models/regras/filtro_apelido.py` | `e_ofensivo(apelido)`: filtro de palavrões (7.9) | existe |
 | `src/models/regras/palavras_bloqueadas.py` | A lista do filtro: `TRECHOS`, `PALAVRAS`, `SOZINHAS`, `SO_COM_NUMERO` | existe |
-| `src/models/regras/identificacao.py` | Cookie assinado com HMAC (`assinar`, `verificar`) e `hash_do_ip` (IP com a data) | existe |
+| `src/models/regras/identificacao.py` | Cookie assinado com HMAC (`assinar`, `verificar`), prova do captcha (`provar_captcha`, `captcha_provado`) e `hash_do_ip` (IP com a data) | existe |
 | `src/models/regras/simbolos.py` | Identificadores dos símbolos, `SIMBOLOS_POR_ETAPA`, `NOMES` (rótulo na máquina, com acento e maiúscula), `PLURAIS`, tipo `Jogada`, `trio(jogada)` e dataclass `Tentativa` (imutável; `etapa2` é None sem trio na primeira; recusa símbolo fora da etapa, número errado de rolos e segunda etapa sem trio na primeira) | existe |
 | `src/models/regras/sorteio.py` | `sortear_jogada(etapa)`, `sortear_tentativa()` | existe |
 | `src/models/regras/classificacao.py` | `Categoria`, `Resultado`, `classificar(tentativa)` | existe |
@@ -206,7 +212,7 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `src/views/textos.py` | `linhas_resultado`, `linhas_passagem`, `linhas_detalhe`, `frase_historico`, `AVISO_LIMITE`, `MENSAGENS_DE_ERRO` | existe |
 | `src/views/respostas.py` | Monta o JSON: `resposta_tentativa`, `resposta_historico`, `resposta_erro`, `item_para_guardar`, `item_do_historico` | existe |
 | `public/index.html`, `public/css/estilo.css` | Página única e estilo; a Vercel serve `public/` direto | existe |
-| `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (jogadas fora do histórico: `registrar` guarda, `atualizar` mostra, `esconder`; `app.js` decide quando mostrar, 7.8), `captcha.js` (carrega o script da Cloudflare só quando o servidor pede; mostra e remove o widget), `imagens.js` (cria as imagens e medalhas; usado por `app.js`, `animacao.js` e `historico.js`) | existe |
+| `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (jogadas fora do histórico: `registrar` guarda, `atualizar` mostra, `esconder`; `app.js` decide quando mostrar, 7.8), `captcha.js` (carrega o script da Cloudflare só quando o servidor pede, o que acontece já na entrada; mostra e remove o widget), `imagens.js` (cria as imagens e medalhas; usado por `app.js`, `animacao.js` e `historico.js`) | existe |
 | `public/img/` | `simbolos/*.svg` (5), `maquina.svg` (gabinete), `estrela.svg` e `sem-trio.svg` | existe |
 | `ferramentas/servidor_local.py` | Site inteiro no PC (seção 11) | existe |
 | `tests/` | pytest e `conftest.py` (cobertura na seção 3) | existe |
@@ -256,8 +262,9 @@ Skills: nenhuma (o projeto não faz chamada de IA).
 | `textos` | `{"resultado": [3 linhas], "detalhe": [2], "aviso_limite": [2], "passagem": [2] ou null (sem trio na primeira)}` |
 | `item_historico` | Item como no GET, ou null se a tentativa não vai para o histórico (só a primeira do dia vai) |
 
-- Sem cookie na entrada: `Set-Cookie ms_navegador` (HttpOnly, Secure,
+- Sem cookie no pedido: `Set-Cookie ms_navegador` (HttpOnly, Secure,
   SameSite=Lax, 1 ano).
+- Token aprovado: cria também o `ms_captcha` (invariante 11).
 - Erros: `{"erro", "mensagem"}` (o 422 também: o
   padrão do FastAPI repetia a entrada e dava erro 500 com texto malformado). O
   POST responde com `Cache-Control: no-store`. Textos em `MENSAGENS_DE_ERRO`
@@ -281,11 +288,18 @@ Skills: nenhuma (o projeto não faz chamada de IA).
 
 **POST /api/apelido**
 
-- Entrada: `{"apelido": str}`. A tela chama ao clicar em "Continuar". Saída 200
-  `{"apelido": <normalizado>}`; recusado, 400 `apelido_invalido` ou
-  `apelido_bloqueado`. Não conta tentativa, não cria cookie nem usa o Redis.
-- `POST /api/tentativas` confere de novo com a mesma função (`conferir`): esta
-  rota dá para pular pelo F12.
+- Entrada: `{"apelido": str, "token_captcha": str|null}`. Campo extra → 422. A
+  tela chama ao clicar em "Continuar".
+- Ordem: valida o apelido → identifica o navegador (cookie) → exige o captcha,
+  se ele ainda não confirmou hoje (7.8).
+- Saída 200 `{"apelido": <normalizado>}`, com `Set-Cookie` `ms_navegador` (se
+  faltar) e `ms_captcha` (quando o captcha é confirmado nesse pedido).
+- Erros, no formato acima: 400 `apelido_invalido` ou `apelido_bloqueado`; 403
+  `captcha_necessario`, igual ao da outra rota e sem criar cookie; 400
+  `cookie_invalido`; 503.
+- Não conta tentativa nem usa o Redis.
+- `POST /api/tentativas` confere o apelido de novo com a mesma função
+  (`conferir`): esta rota dá para pular pelo F12.
 
 **GET /api/historico**
 
@@ -504,14 +518,30 @@ Frases (`{apelido}` e plurais da 7.2; onde: `frase_historico` em
 
 | Tentativa no dia | Comportamento |
 |---|---|
+| Entrada ("Continuar"), antes de a máquina aparecer | Captcha, uma vez por dia e por navegador |
 | 1ª | Joga e aparece no histórico, com ou sem trio |
 | 2ª em diante | Joga normalmente, mas não aparece no histórico |
-| 11ª, 21ª, 31ª e daí a cada 10 | Exige captcha antes de sortear |
+| 21ª, 41ª, 61ª e daí a cada 20 | Exige captcha antes de sortear |
 | Acima de 100 pelo mesmo IP | Bloqueia até a meia-noite, com mensagem clara |
 
 - Histórico: conta por **navegador** (cookie, invariante 10).
-- Captcha: exigido quando a contagem do navegador **ou** a do IP atinge o
-  ponto indicado.
+- Captcha da entrada: recarregar a página ou trocar o apelido no mesmo dia não
+  pede de novo. Decisão do usuário (27/12/2026), como o intervalo de 20: não
+  voltar a 10.
+- Captcha no jogo: exigido quando a contagem do navegador **ou** a do IP atinge
+  o ponto indicado. A 1ª tentativa de um IP não pede por si só: trocar de rede
+  não pede.
+- A confirmação da entrada só libera a **1ª** tentativa do dia do navegador,
+  inclusive quando a contagem do IP está num ponto de captcha (quem acabou de
+  confirmar não confirma de novo). Se valesse para as outras, um captcha
+  liberaria o dia inteiro.
+- A 1ª tentativa sem a prova (invariante 11) e sem token é recusada (403) e não
+  conta: pular a entrada pelo F12 não adianta.
+- Virada da meia-noite com a página aberta: a prova de ontem não vale; a 1ª
+  tentativa do dia novo pede o captcha no jogo, e confirmar ali também vale
+  como entrada.
+- `limites.avaliar` recebe `captcha_ok` (token válido neste pedido) e
+  `captcha_da_entrada` (prova de hoje).
 - Contagens zeram à meia-noite (7.10).
 - A 101ª tentativa do mesmo IP já é bloqueada; captcha não libera.
 - "Mesmo IP": no IPv4, o endereço; no IPv6, o bloco /64, que uma casa costuma
@@ -588,6 +618,7 @@ Frases (`{apelido}` e plurais da 7.2; onde: `frase_historico` em
   - Bibliotecas prontas foram testadas e descartadas (wiqaya, glin-profanity,
     ValX, badwords-py): recusam "João Pinto" e "Aranha" ou deixam passar
     ofensas comuns em português.
+- A entrada ("Continuar") confere também o captcha (7.8).
 - Não pedir data de nascimento, e-mail nem qualquer outro dado.
 - Antes de jogar, a tela avisa: `Seu apelido e o resultado da sua primeira tentativa do dia aparecem no histórico público.`
   (em `public/index.html`, `#aviso-privacidade`; conferido por
@@ -637,10 +668,16 @@ invariantes 1 a 6 são os princípios invioláveis do usuário.
 9. **IP nunca em texto.** Guardar só um HMAC com chave secreta, que expira à
    meia-noite. Onde: `src/models/regras/identificacao.py`.
 10. **Navegador identificado por código aleatório em cookie assinado**, com
-    HttpOnly, Secure e SameSite. Cookie alterado é recusado. Onde:
-    `identificacao.py` e `src/controllers/tentativas.py`.
+    HttpOnly, Secure e SameSite. Cookie alterado é recusado, assim como código
+    com ponto, para a prova do captcha (invariante 11) não servir de cookie de
+    navegador. Onde: `identificacao.py` e `src/controllers/navegador.py`.
 11. **Token do captcha validado no servidor.** Onde:
     `src/models/externos/captcha.py`; teste: `tests/test_captcha.py`.
+    A prova da entrada é o cookie `ms_captcha` (HttpOnly, Secure, SameSite=Lax,
+    1 dia): HMAC de `captcha.<dia>.<código do navegador>` com a `CHAVE_COOKIE`.
+    Copiada para outro navegador ou outro dia, não confere. Cookie e não Redis
+    para a entrada não gastar comando do plano gratuito. Onde:
+    `provar_captcha` e `captcha_provado` em `identificacao.py`.
 12. **Apelido sempre exibido como texto** (`textContent`), nunca como HTML.
     Teste: `tests/test_tela.py` proíbe `innerHTML` e semelhantes no JS.
 13. **Segredos só em variáveis de ambiente.** O `.env` não vai para o Git;
@@ -711,8 +748,8 @@ invariantes 1 a 6 são os princípios invioláveis do usuário.
 
 - **O widget do Turnstile pode aprovar sem clique.** Se a tela mostrasse outro
   widget logo após um token recusado, repetiria o pedido sem parar. Por isso
-  mostra o erro e espera um novo clique em "Jogar" (`falharCaptcha` em
-  `public/js/app.js`).
+  mostra o erro e espera um novo clique em "Continuar" ou "Jogar"
+  (`falharCaptchaDaEntrada` e `falharCaptchaDoJogo` em `public/js/app.js`).
 - **`hmac.compare_digest` com `str` não ASCII dá `TypeError`** (um cookie
   adulterado virava erro 500). `identificacao.verificar` compara em bytes.
 - **O `upstash-redis` reenvia a requisição sozinho**, o que contaria a
@@ -744,6 +781,7 @@ Todas as fases estão concluídas; o passo a passo do deploy está no `README.md
   o código confia neles. Fora da Vercel, podem ser forjados.
 - Conferir no painel do Turnstile se só o endereço do site está cadastrado: o
   servidor não confere o hostname.
+- Depois do deploy, ver ao vivo o captcha na entrada e na 21ª jogada.
 
 **Alvo da proteção** (decisão do usuário, 27/12/2026): não dar para burlar pelo
 F12 do navegador. Robô e ataque dedicado ficam de fora; não propor de novo o
@@ -753,7 +791,11 @@ do limite por IP; grafias com `%` do endereço do histórico
 (`/api/%68istorico`) têm cache próprio na CDN.
 
 **Limitações aceitas:** o filtro de apelidos não pega tudo (7.9); contagem por navegador reinicia em aba anônima, outro
-aparelho ou VPN (7.8).
+aparelho ou VPN (7.8). Com o captcha na entrada, se a Cloudflare estiver fora
+do ar ou um bloqueador impedir o widget, a pessoa não entra; vale também para
+endereço não cadastrado no painel do Turnstile, como o de preview (seção 6).
+Navegador que bloqueia cookies confirma o captcha em toda jogada, porque cada
+pedido parece um navegador novo.
 
 **Observação de ambiente:** o projeto está dentro do OneDrive, que sincroniza
 o `.venv/` (milhares de arquivos). Se a sincronização atrapalhar, avaliar com

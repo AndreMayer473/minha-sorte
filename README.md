@@ -74,7 +74,8 @@ mudar.
 8. **Publique de novo:** variáveis novas só valem no próximo deploy. Depois
    disso, cada envio para a branch `main` publica o site sozinho.
 9. **Confira:** abra o site, jogue uma vez e veja se a jogada aparece no
-   histórico. Na 11ª jogada do dia, o captcha deve aparecer.
+   histórico. O captcha deve aparecer ao clicar em "Continuar" e, depois, na 21ª
+   jogada do dia.
 
 Nunca coloque as chaves secretas no código nem no GitHub. Se o site responder
 "O jogo está indisponível no momento.", confira as variáveis e publique de novo.
