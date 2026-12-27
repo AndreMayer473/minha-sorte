@@ -1,6 +1,6 @@
-"""Testes dos textos (teste obrigatório 4): resultado, detalhe, histórico e plurais.
+"""Testes dos textos: resultado, detalhe, histórico e plurais.
 
-Os exemplos literais são os da especificação (CONTEXTO_CODIGO.md, 7.5 a 7.8).
+Os exemplos literais são os do CONTEXTO_CODIGO.md, 7.5 a 7.8.
 """
 
 from itertools import product
@@ -11,7 +11,6 @@ from src.models.regras.classificacao import Resultado, classificar
 from src.models.regras.simbolos import PLURAIS, SIMBOLOS_POR_ETAPA, Tentativa
 from src.views.textos import (
     AVISO_LIMITE,
-    AVISO_PRIVACIDADE,
     frase_historico,
     linhas_detalhe,
     linhas_passagem,
@@ -135,12 +134,21 @@ def test_detalhe_por_etapa(resultado, esperado):
 @pytest.mark.parametrize(
     ("apelido", "tentativa", "esperado"),
     [
-        ("André", Tentativa(trio_de("tucano"), trio_de("tucano")),
-         'André tirou "sorte raríssima": 3 tucanos nas duas etapas'),
-        ("Carla", Tentativa(trio_de("onca"), trio_de("arara")),
-         'Carla tirou "muita sorte": 3 onças e depois 3 araras'),
-        ("Maria", Tentativa(trio_de("guarana"), SEM_TRIO_2),
-         'Maria está "com sorte": 3 guaranás na primeira etapa'),
+        (
+            "André",
+            Tentativa(trio_de("tucano"), trio_de("tucano")),
+            'André tirou "sorte raríssima": 3 tucanos nas duas etapas',
+        ),
+        (
+            "Carla",
+            Tentativa(trio_de("onca"), trio_de("arara")),
+            'Carla tirou "muita sorte": 3 onças e depois 3 araras',
+        ),
+        (
+            "Maria",
+            Tentativa(trio_de("guarana"), SEM_TRIO_2),
+            'Maria está "com sorte": 3 guaranás na primeira etapa',
+        ),
         ("Pedro", Tentativa(SEM_TRIO_1), 'Pedro está "sem sorte"'),
     ],
 )
@@ -221,13 +229,10 @@ def test_regras_gerais_dos_textos_em_todas_as_combinacoes():
             assert "apenas" in linhas[2]
 
 
-# --- Avisos (7.8 e 7.9) ----------------------------------------------------
+# --- Aviso do histórico (7.8) ----------------------------------------------
 
 
-def test_avisos_literais():
-    assert AVISO_PRIVACIDADE == (
-        "Seu apelido e o resultado da sua primeira tentativa do dia aparecem no histórico público."
-    )
+def test_aviso_do_limite_literal():
     assert AVISO_LIMITE == (
         "Só a primeira tentativa do dia aparece no histórico. "
         "Você pode continuar jogando, mas as outras não aparecem nele.",

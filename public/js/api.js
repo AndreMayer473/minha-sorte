@@ -17,7 +17,7 @@ async function enviar(endereco, corpo) {
   } catch {
     // resposta sem JSON: fica com o objeto vazio e a tela mostra o erro geral
   }
-  return { ok: resposta.ok, status: resposta.status, dados };
+  return { ok: resposta.ok, dados };
 }
 
 // Só confere o apelido: não joga nem conta tentativa.

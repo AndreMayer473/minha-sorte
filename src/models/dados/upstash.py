@@ -7,8 +7,6 @@ Atomicidade (invariante 8): conferir o limite e somar 1 acontece num script
 Lua. O Redis executa um script inteiro sem intercalar outro comando, então
 dois cliques simultâneos não leem a mesma contagem. O histórico usa MULTI
 (transação: os comandos rodam juntos).
-
-O que já foi testado ao vivo: CONTEXTO_CODIGO.md, seções 2 e 10.
 """
 
 import json
@@ -35,13 +33,13 @@ local intervalo = tonumber(ARGV[3])
 local captcha_ok = ARGV[4] == '1'
 local expira = tonumber(ARGV[5])
 local function exige(n) return n >= primeiro and (n - primeiro) % intervalo == 0 end
-if ip > limite_ip then return {'bloqueada', nav, ip} end
-if (exige(nav) or exige(ip)) and not captcha_ok then return {'exige_captcha', nav, ip} end
+if ip > limite_ip then return {'bloqueada', nav} end
+if (exige(nav) or exige(ip)) and not captcha_ok then return {'exige_captcha', nav} end
 redis.call('SET', KEYS[1], nav)
 redis.call('EXPIREAT', KEYS[1], expira)
 redis.call('SET', KEYS[2], ip)
 redis.call('EXPIREAT', KEYS[2], expira)
-return {'liberada', nav, ip}
+return {'liberada', nav}
 """
 
 
@@ -59,7 +57,7 @@ class RepositorioUpstash:
         self, dia: date, navegador: str, ip: str, captcha_ok: bool, expira_em: datetime
     ) -> Reserva:
         try:
-            situacao, numero_nav, numero_ip = self._redis.eval(
+            situacao, numero_nav = self._redis.eval(
                 _SCRIPT_RESERVA,
                 keys=[chave_navegador(dia, navegador), chave_ip(dia, ip)],
                 args=[
@@ -70,7 +68,7 @@ class RepositorioUpstash:
                     str(int(expira_em.timestamp())),
                 ],
             )
-            return Reserva(Situacao(situacao), int(numero_nav), int(numero_ip))
+            return Reserva(Situacao(situacao), int(numero_nav))
         except Exception as erro:  # rede, autenticação, resposta inesperada
             raise ErroDeDados("falha ao reservar a tentativa") from erro
 

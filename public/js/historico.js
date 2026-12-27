@@ -2,6 +2,8 @@
 // Atualiza a cada 10 s só com a aba visível, e fica parado enquanto a pessoa joga.
 // As frases entram com textContent, nunca como HTML (invariante 12).
 
+import { criarImagem, criarImagemDoSimbolo, criarMedalha } from "./imagens.js";
+
 const INTERVALO_MS = 10_000;
 const TAMANHO = 20;
 const PENDENTE_POR_S = 60; // a CDN guarda o histórico por até 10 s
@@ -29,23 +31,12 @@ function simbolosDosTrios(frase) {
   return [...fim.matchAll(/3 (\p{L}+)/gu)].map((m) => SIMBOLO_DO_PLURAL[m[1]]).filter(Boolean);
 }
 
-function criarMedalha(src) {
-  const medalha = document.createElement("span");
-  medalha.className = "medalha";
-  const imagem = document.createElement("img");
-  imagem.src = src;
-  imagem.alt = "";
-  medalha.append(imagem);
-  return medalha;
-}
-
 function criarMedalhas(item) {
   const grupo = document.createElement("span");
   grupo.className = "item-historico__medalhas";
-  const simbolos = simbolosDosTrios(item.frase);
-  const imagens = simbolos.map((id) => `/img/simbolos/${id}.svg`);
-  if (item.resultado === "sorte_rarissima") imagens.push("/img/estrela.svg");
-  if (imagens.length === 0) imagens.push("/img/sem-trio.svg");
+  const imagens = simbolosDosTrios(item.frase).map(criarImagemDoSimbolo);
+  if (item.resultado === "sorte_rarissima") imagens.push(criarImagem("/img/estrela.svg"));
+  if (imagens.length === 0) imagens.push(criarImagem("/img/sem-trio.svg"));
   grupo.append(...imagens.map(criarMedalha));
   return grupo;
 }

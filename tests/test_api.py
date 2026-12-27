@@ -1,12 +1,14 @@
-"""Testes da API (testes obrigatórios 5 a 9), com o repositório em memória."""
+"""Testes da API, com o repositório em memória."""
 
 import threading
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from itertools import count
 
 import pytest
+from fastapi.testclient import TestClient
 
-from src.controllers.dependencias import obter_repositorio
+from src.config import Config
+from src.controllers.dependencias import obter_config, obter_repositorio
 from src.controllers.tentativas import COOKIE_NAVEGADOR
 from src.models.dados.repositorio import ErroDeDados
 from src.models.regras import sorteio
@@ -33,7 +35,7 @@ def test_tentativa_responde_simbolos_categoria_textos_e_numero(cliente):
     assert dados["categoria"] in {"sorte raríssima", "muita sorte", "com sorte", "sem sorte"}
     assert dados["textos"]["resultado"][0].startswith("André, você")
     assert len(dados["textos"]["detalhe"]) == 2
-    assert dados["no_historico"] is True
+    assert dados["item_historico"]["resultado"] == dados["resultado"]
 
 
 @pytest.mark.parametrize(
@@ -73,7 +75,7 @@ def test_cookie_alterado_e_recusado(cliente):
     assert r.json()["erro"] == "cookie_invalido"
 
 
-# --- Teste obrigatório 5: a API recusa resultado vindo do navegador ---------
+# --- A API recusa resultado vindo do navegador ------------------------------
 
 
 @pytest.mark.parametrize(
@@ -86,19 +88,18 @@ def test_cookie_alterado_e_recusado(cliente):
         {"numero_tentativa": 1},
     ],
 )
-def test_api_recusa_resultado_ou_categoria_do_navegador(cliente, repositorio, relogio, campo):
+def test_api_recusa_resultado_ou_categoria_do_navegador(cliente, campo):
     r = jogar(cliente, **campo)
     assert r.status_code == 422
     # Nada foi contado: a próxima tentativa válida é a 1ª.
     assert jogar(cliente).json()["numero_tentativa"] == 1
 
 
-# --- Teste obrigatório 6: tentativas 1, 2, 10, 11 e 21; limite de 100 por IP -
+# --- Limites: histórico, captcha (11ª, 21ª...) e 100 por IP -----------------
 
 
 def test_so_a_primeira_tentativa_do_dia_entra_no_historico(cliente, sempre_trio):
     respostas = [jogar(cliente).json() for _ in range(4)]
-    assert [r["no_historico"] for r in respostas] == [True, False, False, False]
     assert [r["item_historico"] is not None for r in respostas] == [True, False, False, False]
     assert all(r["textos"]["aviso_limite"] == list(AVISO_LIMITE) for r in respostas)
     assert len(cliente.get("/api/historico").json()["itens"]) == 1
@@ -107,11 +108,11 @@ def test_so_a_primeira_tentativa_do_dia_entra_no_historico(cliente, sempre_trio)
 def test_primeira_sem_trio_tambem_entra_no_historico(cliente, monkeypatch):
     rolos = count()
     monkeypatch.setattr(sorteio.secrets, "choice", lambda simbolos: simbolos[next(rolos) % 3])
-    assert jogar(cliente).json()["no_historico"] is True
+    assert jogar(cliente).json()["item_historico"] is not None
     # A primeira é a que vale: um trio depois dela não entra nem a substitui.
     monkeypatch.setattr(sorteio.secrets, "choice", lambda simbolos: simbolos[0])
     segunda = jogar(cliente).json()
-    assert segunda["resultado"] == "sorte_rarissima" and segunda["no_historico"] is False
+    assert segunda["resultado"] == "sorte_rarissima" and segunda["item_historico"] is None
     itens = cliente.get("/api/historico").json()["itens"]
     assert [i["frase"] for i in itens] == ['Ana está "sem sorte"']
 
@@ -159,21 +160,21 @@ def test_captcha_tambem_vale_pela_contagem_do_ip(novo_cliente):
     assert jogar(novo_cliente(ip="192.0.2.1")).status_code == 403
 
 
-# --- Teste obrigatório 7: requisições simultâneas ---------------------------
+# --- Requisições simultâneas ------------------------------------------------
 
 
 def test_reservas_simultaneas_nao_burlam_o_limite(repositorio):
     dia = datetime(2026, 12, 26, tzinfo=FUSO).date()
     expira = datetime(2026, 12, 27, tzinfo=FUSO)
     largada = threading.Barrier(40)
-    situacoes = []
+    reservas = []
     trava = threading.Lock()
 
     def reservar():
         largada.wait()  # as 40 saem juntas
         reserva = repositorio.reservar_tentativa(dia, "nav", "ip", False, expira)
         with trava:
-            situacoes.append(reserva)
+            reservas.append(reserva)
 
     threads = [threading.Thread(target=reservar) for _ in range(40)]
     for t in threads:
@@ -181,7 +182,7 @@ def test_reservas_simultaneas_nao_burlam_o_limite(repositorio):
     for t in threads:
         t.join()
 
-    liberadas = [r for r in situacoes if r.situacao is Situacao.LIBERADA]
+    liberadas = [r for r in reservas if r.situacao is Situacao.LIBERADA]
     assert len(liberadas) == 10  # a 11ª exige captcha, e nenhuma passou junto
     assert sorted(r.numero_navegador for r in liberadas) == list(range(1, 11))
 
@@ -194,8 +195,6 @@ def test_cliques_simultaneos_na_api(cliente, app_de_teste):
     trava = threading.Lock()
 
     def clicar():
-        from fastapi.testclient import TestClient
-
         with TestClient(app_de_teste, base_url="https://testserver") as c:
             c.cookies.set(COOKIE_NAVEGADOR, cookie)
             largada.wait()
@@ -212,7 +211,7 @@ def test_cliques_simultaneos_na_api(cliente, app_de_teste):
     assert codigos.count(403) == 6
 
 
-# --- Teste obrigatório 8: virada da meia-noite em America/Sao_Paulo ---------
+# --- Virada da meia-noite em America/Sao_Paulo ------------------------------
 
 
 def test_virada_da_meia_noite_zera_contagens_e_historico(cliente, relogio):
@@ -225,25 +224,33 @@ def test_virada_da_meia_noite_zera_contagens_e_historico(cliente, relogio):
     assert len(cliente.get("/api/historico").json()["itens"]) == 0
     r = jogar(cliente).json()
     assert r["numero_tentativa"] == 1
-    assert r["no_historico"] is True
+    assert r["item_historico"] is not None
 
 
 def test_dia_segue_sao_paulo_e_nao_utc(cliente, relogio):
     # 02:30 UTC do dia 27 ainda é 23:30 do dia 26 em São Paulo.
-    from datetime import timezone
-
     relogio.momento = datetime(2026, 12, 26, 22, 0, tzinfo=FUSO)
     jogar(cliente)
     relogio.momento = datetime(2026, 12, 27, 2, 30, tzinfo=timezone.utc)
     assert jogar(cliente).json()["numero_tentativa"] == 2
 
 
-# --- Teste obrigatório 9: apelidos inválidos, com palavrões e com HTML ------
+# --- Apelidos inválidos, com palavrões e com HTML ---------------------------
 
 
 @pytest.mark.parametrize(
     "apelido",
-    ["", "a", " a ", "x" * 21, "<script>alert(1)</script>", "<b>Ana</b>", "Ana&Bia", "a@b", "Ana\tBia"],
+    [
+        "",
+        "a",
+        " a ",
+        "x" * 21,
+        "<script>alert(1)</script>",
+        "<b>Ana</b>",
+        "Ana&Bia",
+        "a@b",
+        "Ana\tBia",
+    ],
 )
 def test_apelido_invalido_e_recusado_sem_contar(cliente, apelido):
     r = jogar(cliente, apelido)
@@ -324,9 +331,6 @@ def test_redis_fora_do_ar_responde_amigavel_e_nao_sorteia(cliente, app_de_teste,
 
 
 def test_sem_redis_configurado_responde_indisponivel(cliente, app_de_teste):
-    from src.config import Config
-    from src.controllers.dependencias import obter_config
-
     del app_de_teste.dependency_overrides[obter_repositorio]
     app_de_teste.dependency_overrides[obter_config] = lambda: Config(
         dados_em_memoria=False,
@@ -357,7 +361,7 @@ def test_sorteio_so_acontece_depois_de_liberada(cliente, monkeypatch):
     assert len(chamadas) == 10
 
 
-# --- Achados da revisão -----------------------------------------------------
+# --- Giro e falha ao gravar o histórico -------------------------------------
 
 
 def test_giro_recebe_todos_os_simbolos_de_cada_etapa(cliente):

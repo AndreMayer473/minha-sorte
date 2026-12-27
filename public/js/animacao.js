@@ -1,13 +1,15 @@
 // Só animação: recebe o resultado pronto e o mostra (princípio 8 do CONTEXTO_DESIGN.md).
 // Nada aqui decide resultado; Math.random só espalha os confetes.
 
+import { criarImagemDoSimbolo } from "./imagens.js";
+
 const PARADAS_MS = [900, 1400, 1900]; // cada rolo para num momento (4.2)
 const PARADAS_REDUZIDO_MS = [400, 800, 1200]; // sem giro: um símbolo a cada 0,4 s
 const SIMBOLOS_POR_SEGUNDO = 12; // velocidade média da fita
 const CORES_CONFETE = 4;
 const QUANTIDADE_CONFETES = 60;
 
-export function movimentoReduzido() {
+function movimentoReduzido() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
@@ -19,10 +21,8 @@ export function esperar(ms) {
 // fita fica no centro da janela; a 0 e a 2 aparecem pela metade, em cima e
 // embaixo. `rolos` é uma lista de { fita, placa }: a placa mostra o nome.
 function criarCelula(id) {
-  const imagem = document.createElement("img");
+  const imagem = criarImagemDoSimbolo(id);
   imagem.className = "rolo__imagem";
-  imagem.src = `/img/simbolos/${id}.svg`;
-  imagem.alt = "";
   return imagem;
 }
 
@@ -34,7 +34,7 @@ function montarFita(fita, ids) {
 // o resultado; os vizinhos são só o desenho do cilindro, escolhidos para que
 // nenhuma diagonal nem as linhas de cima e de baixo formem um trio, que
 // pareceria prêmio ou "quase" (invariante 5). Exige 3 símbolos ou mais.
-export function montarJanelas(ids, centros) {
+function montarJanelas(ids, centros) {
   const [c1, c2, c3] = centros;
   const fora = (...proibidos) => ids.filter((id) => !proibidos.includes(id));
   // Diagonais: os vizinhos do rolo 1 nunca repetem o centro do rolo 2.

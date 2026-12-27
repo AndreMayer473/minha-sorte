@@ -1,7 +1,4 @@
-"""Testes das regras do jogo: sorteio, classificação e probabilidades.
-
-Cobrem os testes obrigatórios 1, 2 e 3 da especificação, sem rede (invariante 15).
-"""
+"""Testes das regras do jogo: sorteio, classificação e probabilidades, sem rede."""
 
 import ast
 import re
@@ -17,10 +14,11 @@ import pytest
 from src.models.regras import sorteio
 from src.models.regras.classificacao import Categoria, Resultado, classificar
 from src.models.regras.probabilidades import (
+    CHANCE_DO_RESULTADO,
+    CHANCE_MESMO_TRIO_NA_SEGUNDA,
+    CHANCE_OUTRO_TRIO_NA_SEGUNDA,
     CHANCE_TRIO_NA_PRIMEIRA,
     CHANCE_TRIO_NA_SEGUNDA,
-    CHANCES,
-    COMBINACOES_POR_ETAPA,
     Chance,
 )
 from src.models.regras.simbolos import SIMBOLOS_POR_ETAPA, Tentativa, trio
@@ -47,12 +45,12 @@ def todas_as_tentativas():
             yield Tentativa(etapa1), len(jogadas2)
 
 
-# --- Teste obrigatório 1: todas as tentativas possíveis ---------------------
+# --- Todas as tentativas possíveis -----------------------------------------
 
 
 def test_total_de_resultados_possiveis():
-    assert COMBINACOES_POR_ETAPA[1] == 27
-    assert COMBINACOES_POR_ETAPA[2] == 125
+    assert len(SIMBOLOS_POR_ETAPA[1]) ** 3 == 27
+    assert len(SIMBOLOS_POR_ETAPA[2]) ** 3 == 125
     assert sum(1 for _ in todas_as_tentativas()) == 24 + 3 * 125
     assert sum(peso for _, peso in todas_as_tentativas()) == TOTAL
 
@@ -84,21 +82,26 @@ def test_classificacao_de_casos_conhecidos(etapa1, etapa2, esperado):
     assert classificar(Tentativa(etapa1, etapa2)) is esperado
 
 
-# --- Teste obrigatório 2: os números exibidos batem com as contagens --------
+# --- Os números exibidos batem com as contagens ----------------------------
 
 
 def test_fracao_de_cada_resultado_bate_com_a_contagem():
-    for resultado, casos in CONTAGEM_ESPERADA.items():
-        assert CHANCES[resultado].total.fracao == Fraction(casos, TOTAL)
+    esperadas = {r: Fraction(casos, TOTAL) for r, casos in CONTAGEM_ESPERADA.items()}
+    # Quem não formou trio vê a chance de ganhar, e não a de perder.
+    esperadas[Resultado.SEM_SORTE] = 1 - esperadas[Resultado.SEM_SORTE]
+    assert {r: c.fracao for r, c in CHANCE_DO_RESULTADO.items()} == esperadas
 
 
 def test_chances_das_etapas_multiplicadas_dao_a_chance_total():
     # Como as etapas são independentes (invariante 1), a chance da tentativa é
     # o produto das chances de cada etapa.
-    # Sem segunda etapa, a chance total é a da primeira.
-    for chances in CHANCES.values():
-        etapa2 = chances.etapa2.fracao if chances.etapa2 else 1
-        assert chances.etapa1.fracao * etapa2 == chances.total.fracao
+    trio_na_1 = CHANCE_TRIO_NA_PRIMEIRA.fracao
+    for resultado, chance_na_2 in {
+        Resultado.SORTE_RARISSIMA: CHANCE_MESMO_TRIO_NA_SEGUNDA.fracao,
+        Resultado.MUITA_SORTE: CHANCE_OUTRO_TRIO_NA_SEGUNDA.fracao,
+        Resultado.COM_SORTE: 1 - CHANCE_TRIO_NA_SEGUNDA.fracao,
+    }.items():
+        assert trio_na_1 * chance_na_2 == CHANCE_DO_RESULTADO[resultado].fracao
 
 
 def test_chances_de_cada_etapa_batem_com_a_contagem_da_etapa():
@@ -107,27 +110,22 @@ def test_chances_de_cada_etapa_batem_com_a_contagem_da_etapa():
     trios1 = sum(1 for j in jogadas1 if len(set(j)) == 1)
     trios2 = sum(1 for j in jogadas2 if len(set(j)) == 1)
 
-    trio_na_1 = Fraction(trios1, len(jogadas1))
-    trio_na_2 = Fraction(trios2, len(jogadas2))
-    mesmo_trio_na_2 = Fraction(1, len(jogadas2))  # só um trio repete o da etapa 1
-    outro_trio_na_2 = Fraction(trios2 - 1, len(jogadas2))
-
-    assert CHANCE_TRIO_NA_PRIMEIRA.fracao == trio_na_1
-    assert CHANCE_TRIO_NA_SEGUNDA.fracao == trio_na_2
-    assert CHANCES[Resultado.SORTE_RARISSIMA].etapa1.fracao == trio_na_1
-    assert CHANCES[Resultado.SORTE_RARISSIMA].etapa2.fracao == mesmo_trio_na_2
-    assert CHANCES[Resultado.MUITA_SORTE].etapa2.fracao == outro_trio_na_2
-    assert CHANCES[Resultado.COM_SORTE].etapa2.fracao == 1 - trio_na_2
-    assert CHANCES[Resultado.SEM_SORTE].etapa1.fracao == 1 - trio_na_1
-    assert CHANCES[Resultado.SEM_SORTE].etapa2 is None
+    assert CHANCE_TRIO_NA_PRIMEIRA.fracao == Fraction(trios1, len(jogadas1))
+    assert CHANCE_TRIO_NA_SEGUNDA.fracao == Fraction(trios2, len(jogadas2))
+    # Dos trios da segunda, só um repete o da primeira.
+    assert CHANCE_MESMO_TRIO_NA_SEGUNDA.fracao == Fraction(1, len(jogadas2))
+    assert CHANCE_OUTRO_TRIO_NA_SEGUNDA.fracao == Fraction(trios2 - 1, len(jogadas2))
 
 
-def todas_as_chances() -> list[Chance]:
-    das_tabelas = [c for cs in CHANCES.values() for c in (cs.total, cs.etapa1, cs.etapa2) if c]
-    return [*das_tabelas, CHANCE_TRIO_NA_SEGUNDA]
+CHANCES_EXIBIDAS: list[Chance] = [
+    *CHANCE_DO_RESULTADO.values(),  # a de "sem sorte" é a do trio na primeira
+    CHANCE_TRIO_NA_SEGUNDA,
+    CHANCE_MESMO_TRIO_NA_SEGUNDA,
+    CHANCE_OUTRO_TRIO_NA_SEGUNDA,
+]
 
 
-@pytest.mark.parametrize("chance", todas_as_chances(), ids=lambda c: c.percentual)
+@pytest.mark.parametrize("chance", CHANCES_EXIBIDAS, ids=lambda c: c.percentual)
 def test_percentual_exibido_e_a_fracao_arredondada(chance):
     texto = chance.percentual
     assert re.fullmatch(r"\d+(,\d+)?%", texto), texto
@@ -137,7 +135,7 @@ def test_percentual_exibido_e_a_fracao_arredondada(chance):
     assert exato.quantize(Decimal(1).scaleb(-casas), rounding=ROUND_HALF_UP) == exibido
 
 
-@pytest.mark.parametrize("chance", todas_as_chances(), ids=lambda c: c.aproximacao)
+@pytest.mark.parametrize("chance", CHANCES_EXIBIDAS, ids=lambda c: c.aproximacao)
 def test_aproximacao_exibida_e_coerente_com_a_fracao(chance):
     m = re.fullmatch(r"(cerca de )?(\d+) a cada (\d{1,3}(?:\.\d{3})*)", chance.aproximacao)
     assert m, chance.aproximacao
@@ -149,7 +147,7 @@ def test_aproximacao_exibida_e_coerente_com_a_fracao(chance):
         assert abs(aproximada - chance.fracao) / chance.fracao < Fraction(5, 100)
 
 
-# --- Teste obrigatório 3: cada etapa sorteia só os símbolos permitidos ------
+# --- Cada etapa sorteia só os símbolos permitidos --------------------------
 
 
 @pytest.mark.parametrize("etapa", [1, 2])

@@ -67,8 +67,12 @@ def test_falha_da_consulta_nao_aprova_nem_culpa_a_pessoa(monkeypatch, resposta):
 
 def _config(**extra) -> Config:
     base = dict(
-        dados_em_memoria=True, captcha_local=False, redis_url=None,
-        redis_token=None, chave_cookie=b"k", chave_ip=b"k",
+        dados_em_memoria=True,
+        captcha_local=False,
+        redis_url=None,
+        redis_token=None,
+        chave_cookie=b"k",
+        chave_ip=b"k",
     )
     return Config(**{**base, **extra})
 

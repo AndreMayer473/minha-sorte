@@ -94,7 +94,7 @@ a regra vigente é a deste arquivo e do de design.
   imports `src.…`, variáveis `KV_REST_API_*`, script Lua, `MULTI`, contagem por
   navegador, só a 1ª jogada no histórico e cookie HttpOnly/Secure. Jogada em
   0,1 a 0,3 s.
-- Medido em 27/12/2026: 443 testes passando em cerca de 5 s.
+- Medido em 27/12/2026: 614 testes passando em cerca de 5 s.
 - Medido em 27/12/2026 no Chrome headless, com as chaves de teste do
   Turnstile: aprovação (360 e 320 px), falha do widget, recusa pelo servidor
   (sem repetição infinita) e desafio interativo.
@@ -162,9 +162,12 @@ por padrão.
 | `tests/test_textos.py` | Teste obrigatório 4: textos literais de resultado, detalhe, histórico, plurais e avisos; regras gerais dos textos em todas as tentativas possíveis |
 | `tests/test_api.py` | Testes obrigatórios 5 a 9 (campo extra, limites e captcha, simultaneidade, meia-noite, apelido), cookie, histórico, falha do Redis e sorteio só depois dos limites |
 | `tests/test_captcha.py` | Validação do Turnstile sem rede, escolha do validador e fluxo do captcha na API |
-| `tests/test_regras_fase3.py` | Limites, dia, apelido e identificação (cookie e HMAC do IP) |
+| `tests/test_limites.py` | Limites do histórico, do captcha e do IP |
+| `tests/test_dia.py` | Dia e meia-noite de São Paulo |
+| `tests/test_apelido.py` | Formato do apelido |
+| `tests/test_identificacao.py` | Cookie assinado e HMAC do IP |
 | `tests/test_filtro_apelido.py` | Filtro de palavrões: nomes que passam, palavrões e disfarces recusados, e toda palavra da lista é recusada |
-| `tests/test_tela.py` | Aviso de privacidade e mensagem de apelido inválido iguais aos do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, um SVG por símbolo, JS sem `innerHTML`, cor hex só no `:root` do CSS |
+| `tests/test_tela.py` | Aviso de privacidade no HTML com o texto literal, antes do jogo; mensagem de apelido inválido igual à do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, um SVG por símbolo, JS sem `innerHTML`, cor hex só no `:root` do CSS |
 
 ## 4. Topologia dos arquivos
 
@@ -178,7 +181,7 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 
 | Caminho | Papel | Estado |
 |---|---|---|
-| `src/main.py` | Cria o `app` do FastAPI (a Vercel o encontra aqui), registra os controllers e responde 503 para `ErroDeDados` e `ErroDeConfiguracao` | existe |
+| `src/main.py` | Cria o `app` do FastAPI (a Vercel o encontra aqui), registra os controllers e responde 503 para `ErroDeDados`, `ErroDeConfiguracao` e `ErroDeCaptcha` | existe |
 | `vercel.json` | Cabeçalhos de segurança do site (seção 6) | existe |
 | `src/config.py` | `Config`, `ErroDeConfiguracao`, `carregar()`: variáveis de ambiente (seção 3) | existe |
 | `src/controllers/dependencias.py` | `obter_config`, `obter_repositorio`, `obter_captcha`, `obter_agora`: injeção de dependência do FastAPI | existe |
@@ -195,15 +198,15 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `src/models/regras/simbolos.py` | Identificadores dos símbolos, `SIMBOLOS_POR_ETAPA`, `NOMES` (rótulo na máquina, com acento e maiúscula), `PLURAIS`, tipo `Jogada`, `trio(jogada)` e dataclass `Tentativa` (imutável; `etapa2` é None sem trio na primeira; recusa símbolo fora da etapa, número errado de rolos e segunda etapa sem trio na primeira) | existe |
 | `src/models/regras/sorteio.py` | `sortear_jogada(etapa)`, `sortear_tentativa()` | existe |
 | `src/models/regras/classificacao.py` | `Categoria`, `Resultado`, `classificar(tentativa)` | existe |
-| `src/models/regras/probabilidades.py` | `CHANCES` (por `Resultado`: chance total e de cada etapa) | existe |
+| `src/models/regras/probabilidades.py` | `CHANCE_DO_RESULTADO` (a chance mostrada com cada resultado), `CHANCE_TRIO_NA_PRIMEIRA`, `CHANCE_TRIO_NA_SEGUNDA`, `CHANCE_MESMO_TRIO_NA_SEGUNDA` e `CHANCE_OUTRO_TRIO_NA_SEGUNDA` | existe |
 | `src/models/dados/repositorio.py` | Contrato: `Protocol Repositorio`, `Reserva`, `ErroDeDados`, chaves `ms:<data>:navegador:<código>`, `ms:<data>:ip:<hmac>`, `ms:<data>:historico` | existe |
 | `src/models/dados/memoria.py` | `RepositorioEmMemoria` (testes e PC) | existe |
 | `src/models/dados/upstash.py` | `RepositorioUpstash`: script Lua de reserva, `MULTI` no histórico e tempo limite de 5 s (`TEMPO_LIMITE_S`) | existe |
 | `src/models/externos/captcha.py` | `CaptchaTurnstile`, `CaptchaLocal` (aceita o token `"local"`), `CaptchaIndisponivel` (falta alguma das chaves: recusa tudo) e `ErroDeCaptcha` | existe |
-| `src/views/textos.py` | `linhas_resultado`, `linhas_passagem`, `linhas_detalhe`, `frase_historico`, `AVISO_PRIVACIDADE`, `AVISO_LIMITE`, `MENSAGENS_DE_ERRO` | existe |
+| `src/views/textos.py` | `linhas_resultado`, `linhas_passagem`, `linhas_detalhe`, `frase_historico`, `AVISO_LIMITE`, `MENSAGENS_DE_ERRO` | existe |
 | `src/views/respostas.py` | Monta o JSON: `resposta_tentativa`, `resposta_historico`, `resposta_erro`, `item_para_guardar`, `item_do_historico` | existe |
 | `public/index.html`, `public/css/estilo.css` | Página única e estilo; a Vercel serve `public/` direto | existe |
-| `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (tentativas de hoje e jogadas extras, 7.8), `captcha.js` (carrega o script da Cloudflare só quando o servidor pede; mostra e remove o widget) | existe |
+| `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (tentativas de hoje e jogadas extras, 7.8), `captcha.js` (carrega o script da Cloudflare só quando o servidor pede; mostra e remove o widget), `imagens.js` (cria as imagens e medalhas; usado por `app.js`, `animacao.js` e `historico.js`) | existe |
 | `public/img/` | `simbolos/*.svg` (5), `maquina.svg` (gabinete), `estrela.svg` e `sem-trio.svg` | existe |
 | `ferramentas/servidor_local.py` | Site inteiro no PC (seção 11) | existe |
 | `tests/` | pytest e `conftest.py` (cobertura na seção 3) | existe |
@@ -217,8 +220,8 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 
 **Quem importa de quem** (setas = "pode importar"):
 
-- `main` → `controllers`; e, para tratar erros, `views`, `ErroDeDados` e
-  `ErroDeConfiguracao`
+- `main` → `controllers`; e, para tratar erros, `views`, `ErroDeDados`,
+  `ErroDeConfiguracao` e `ErroDeCaptcha`
 - `controllers` → `models`, `views`, `config`
 - `src/config.py` é lido só pelos controllers (`main` importa dele apenas a
   exceção); os models recebem valores por parâmetro
@@ -251,8 +254,7 @@ Skills: nenhuma (o projeto não faz chamada de IA).
 | `resultado` | `id` do `Resultado` (7.3) |
 | `categoria` | Nome da categoria |
 | `textos` | `{"resultado": [3 linhas], "detalhe": [2], "aviso_limite": [2], "passagem": [2] ou null (sem trio na primeira)}` |
-| `no_historico` | bool |
-| `item_historico` | Item como no GET, ou null |
+| `item_historico` | Item como no GET, ou null se a tentativa não vai para o histórico (só a primeira do dia vai) |
 
 - Sem cookie na entrada: `Set-Cookie ms_navegador` (HttpOnly, Secure,
   SameSite=Lax, 1 ano).
@@ -298,8 +300,8 @@ Skills: nenhuma (o projeto não faz chamada de IA).
 
 ## 6. Comportamento de sistemas externos
 
-**Vercel** — lido na documentação oficial em 26/12/2026 (ainda não testado ao
-vivo):
+**Vercel** — lido na documentação oficial em 26/12/2026 (testado ao vivo:
+seção 2):
 
 - Detecta o FastAPI por uma variável `app` em `app.py`, `index.py`,
   `server.py`, `main.py`, `wsgi.py` ou `asgi.py`, na raiz ou em `src/` ou
@@ -416,9 +418,10 @@ confere as contagens (invariante 17).
   com 1. Na aproximação, "cerca de" só quando ela não é exata.
 - A etapa 2 de "raríssima" é a chance de repetir **o mesmo** trio (1/125); a de
   "muita sorte" é a de um trio **diferente** do primeiro (4/125).
-- As colunas de "sem trio" (88,9% e 96%) não aparecem na tela: quem não formou
-  trio lê a chance de formar, 11,1% na etapa 1 (`CHANCE_TRIO_NA_PRIMEIRA`) e 4%,
-  1 a cada 25, na etapa 2 (`CHANCE_TRIO_NA_SEGUNDA`, qualquer trio).
+- Os valores de "sem trio" (88,9% e 96%) são só a conta: não aparecem na tela
+  nem existem no código, porque quem não formou trio lê a chance de formar,
+  11,1% na etapa 1 (`CHANCE_TRIO_NA_PRIMEIRA`) e 4%, 1 a cada 25, na etapa 2
+  (`CHANCE_TRIO_NA_SEGUNDA`, qualquer trio).
 - Nunca mostrar ao usuário frações, multiplicações nem combinações.
 - Onde: `src/models/regras/probabilidades.py`. Os textos são os literais do
   usuário, não gerados por fórmula. O teste confere o arredondamento "meio para
@@ -581,7 +584,8 @@ Frases (`{apelido}` e plurais da 7.2; onde: `frase_historico` em
     ofensas comuns em português.
 - Não pedir data de nascimento, e-mail nem qualquer outro dado.
 - Antes de jogar, a tela avisa: `Seu apelido e o resultado da sua primeira tentativa do dia aparecem no histórico público.`
-  (`AVISO_PRIVACIDADE` em `src/views/textos.py`).
+  (em `public/index.html`, `#aviso-privacidade`; conferido por
+  `tests/test_tela.py`).
 
 ### 7.10 Dia e meia-noite
 

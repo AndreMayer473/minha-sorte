@@ -7,18 +7,22 @@ from src.models.regras.classificacao import Categoria
 from src.models.regras.limites import LIMITE_IP, TAMANHO_HISTORICO
 from src.models.regras.probabilidades import CHANCE_TRIO_NA_PRIMEIRA, CHANCE_TRIO_NA_SEGUNDA
 from src.models.regras.simbolos import NOMES, PLURAIS, SIMBOLOS_POR_ETAPA
-from src.views.textos import AVISO_PRIVACIDADE, MENSAGENS_DE_ERRO
+from src.views.textos import MENSAGENS_DE_ERRO
 
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
-
-
-def test_aviso_de_privacidade_igual_ao_do_servidor():
-    # O texto existe no HTML e em views/textos.py: este teste mantém os dois iguais.
-    assert AVISO_PRIVACIDADE in (PUBLIC / "index.html").read_text(encoding="utf-8")
+HTML = (PUBLIC / "index.html").read_text(encoding="utf-8")
 
 
 def _js(nome: str) -> str:
     return (PUBLIC / "js" / nome).read_text(encoding="utf-8")
+
+
+def test_aviso_de_privacidade_aparece_antes_de_jogar():
+    aviso = re.search(r'<p id="aviso-privacidade"[^>]*>(.*?)</p>', HTML).group(1)
+    assert aviso == (
+        "Seu apelido e o resultado da sua primeira tentativa do dia aparecem no histórico público."
+    )
+    assert HTML.index('id="aviso-privacidade"') < HTML.index('id="jogo"')
 
 
 def test_mensagem_de_apelido_invalido_igual_a_do_servidor():
@@ -40,56 +44,57 @@ def test_historico_reconhece_o_plural_de_cada_simbolo():
 
 
 def test_maquina_comeca_escondida_ate_a_identificacao():
-    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
-    assert re.search(r'<section id="jogo"[^>]* hidden>', html)
-    assert html.index('id="identificacao"') < html.index('id="jogo"')
+    assert re.search(r'<section id="jogo"[^>]* hidden>', HTML)
+    assert HTML.index('id="identificacao"') < HTML.index('id="jogo"')
 
 
 def test_contador_de_tentativas_fica_abaixo_do_botao_jogar():
-    # Pedido do usuário (CONTEXTO_DESIGN.md, 7.2).
-    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
-    assert html.index('id="jogar"') < html.index('class="contador"')
+    # CONTEXTO_DESIGN.md, 7.2.
+    assert HTML.index('id="jogar"') < HTML.index('class="contador"')
 
 
 def test_linha_da_etapa_fica_abaixo_do_contador():
-    # Pedido do usuário (CONTEXTO_DESIGN.md, 7.2).
-    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
-    assert html.index('id="contador-texto"') < html.index('id="etapa-texto"') < html.index('id="resultado"')
+    # CONTEXTO_DESIGN.md, 7.2.
+    assert (
+        HTML.index('id="contador-texto"')
+        < HTML.index('id="etapa-texto"')
+        < HTML.index('id="resultado"')
+    )
 
 
 def test_faq_vem_depois_do_historico_e_repete_os_numeros_do_servidor():
     # O texto do FAQ é fixo no HTML: mudou uma regra, este teste avisa.
-    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
-    assert html.index('id="lista-historico"') < html.index('class="faq"')
-    faq = re.search(r'<section class="faq".*?</section>', html, re.S).group(0)
+    assert HTML.index('id="lista-historico"') < HTML.index('class="faq"')
+    faq = re.search(r'<section class="faq".*?</section>', HTML, re.S).group(0)
     primeira, segunda = CHANCE_TRIO_NA_PRIMEIRA, CHANCE_TRIO_NA_SEGUNDA
     assert f"Na primeira etapa, {primeira.percentual} ({primeira.aproximacao} jogadas)." in faq
     assert f"Na segunda, {segunda.percentual} ({segunda.aproximacao} jogadas)." in faq
     assert f"as {TAMANHO_HISTORICO} mais recentes" in faq
-    assert f"{len(SIMBOLOS_POR_ETAPA[2])} símbolos em cada rolo, em vez de {len(SIMBOLOS_POR_ETAPA[1])}" in faq
+    assert (
+        f"{len(SIMBOLOS_POR_ETAPA[2])} símbolos em cada rolo, em vez de {len(SIMBOLOS_POR_ETAPA[1])}"
+        in faq
+    )
     for categoria in Categoria:
         assert f"<strong>{categoria.value.capitalize()}:</strong>" in faq
 
 
 def test_pagina_nao_revela_o_limite_de_tentativas():
-    # Pedido do usuário (CONTEXTO_DESIGN.md, 7.4).
-    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
-    assert "limite de tentativas" not in html.lower()
-    assert not re.search(rf"\b{LIMITE_IP}\b", html)
-    assert "robô" not in html
+    # CONTEXTO_DESIGN.md, 7.4.
+    assert "limite de tentativas" not in HTML.lower()
+    assert not re.search(rf"\b{LIMITE_IP}\b", HTML)
+    assert "robô" not in HTML
 
 
 def test_pop_up_da_segunda_etapa_nao_gira_a_maquina():
-    # Pedido do usuário (CONTEXTO_DESIGN.md, 7.2): ele só avisa e fecha.
-    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
-    pop_up = re.search(r"<dialog.*?</dialog>", html, re.S).group(0)
+    # CONTEXTO_DESIGN.md, 7.2: ele só avisa e fecha.
+    pop_up = re.search(r"<dialog.*?</dialog>", HTML, re.S).group(0)
     assert ">Continuar</button>" in pop_up
     assert "Jogar</button>" not in pop_up
     assert 'passagemContinuar.addEventListener("click", () => el.passagem.close())' in _js("app.js")
 
 
 def test_nome_do_simbolo_na_maquina_comeca_com_maiuscula():
-    # Pedido do usuário (CONTEXTO_DESIGN.md, 7.2).
+    # CONTEXTO_DESIGN.md, 7.2.
     assert list(NOMES.values()) == ["Tucano", "Guaraná", "Onça", "Arara", "Trevo"]
 
 

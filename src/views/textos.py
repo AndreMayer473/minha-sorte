@@ -7,16 +7,14 @@ entra como texto puro; quem exibe usa textContent (invariante 12).
 
 from src.models.regras.classificacao import Resultado, classificar
 from src.models.regras.probabilidades import (
+    CHANCE_DO_RESULTADO,
+    CHANCE_MESMO_TRIO_NA_SEGUNDA,
+    CHANCE_OUTRO_TRIO_NA_SEGUNDA,
     CHANCE_TRIO_NA_PRIMEIRA,
     CHANCE_TRIO_NA_SEGUNDA,
-    CHANCES,
     Chance,
 )
 from src.models.regras.simbolos import PLURAIS, Tentativa, trio
-
-AVISO_PRIVACIDADE = (
-    "Seu apelido e o resultado da sua primeira tentativa do dia aparecem no histórico público."
-)
 
 AVISO_LIMITE = (
     "Só a primeira tentativa do dia aparece no histórico. "
@@ -24,9 +22,10 @@ AVISO_LIMITE = (
     "Jogar mais vezes não muda a chance de cada tentativa: ela é sempre a mesma.",
 )
 
-
 MENSAGENS_DE_ERRO = {
-    "apelido_invalido": "Use de 2 a 20 caracteres: letras, números, espaço, ponto, hífen ou sublinhado.",
+    "apelido_invalido": (
+        "Use de 2 a 20 caracteres: letras, números, espaço, ponto, hífen ou sublinhado."
+    ),
     "apelido_bloqueado": "Este apelido não é permitido. Escolha outro.",
     "pedido_invalido": "Pedido inválido.",
     "captcha_necessario": "Confirme que você não é um robô para continuar.",
@@ -53,7 +52,7 @@ def linhas_resultado(apelido: str, tentativa: Tentativa) -> tuple[str, str, str]
     """As 3 linhas da tela de resultado (7.5)."""
     resultado = classificar(tentativa)
     s1, s2 = _plurais_dos_trios(tentativa)
-    chance = _chance(CHANCES[resultado].total, "tentativas")
+    chance = _chance(CHANCE_DO_RESULTADO[resultado], "tentativas")
 
     if resultado is Resultado.SORTE_RARISSIMA:
         return (
@@ -73,8 +72,7 @@ def linhas_resultado(apelido: str, tentativa: Tentativa) -> tuple[str, str, str]
             f"Foram 3 {s1} na primeira etapa.",
             f"A chance de formar um trio só na primeira etapa era de apenas {chance}.",
         )
-    # Sem sorte: sem exclamação e sem "apenas"; a chance é a de ganhar (7.5).
-    chance = _chance(CHANCE_TRIO_NA_PRIMEIRA, "tentativas")
+    # Sem sorte: sem exclamação e sem "apenas" (7.5).
     return (
         f'{apelido}, você está "sem sorte".',
         "Nenhum trio se formou na primeira etapa.",
@@ -92,18 +90,16 @@ def linhas_passagem(apelido: str, tentativa: Tentativa) -> tuple[str, str] | Non
         return None
     return (
         f"Parabéns, {apelido}! Você passou para a segunda etapa.",
-        f"Saíram 3 {s1}. Agora é a prova real: uma única jogada, com 5 símbolos em cada rolo em vez de 3.",
+        f"Saíram 3 {s1}. Agora é a prova real: uma única jogada, "
+        "com 5 símbolos em cada rolo em vez de 3.",
     )
 
 
 # A segunda etapa: de que é a chance e quanto ela vale. É sempre a chance de
 # ganhar, nunca a de perder, mesmo para quem não formou trio (7.6).
 _SEGUNDA_ETAPA = {
-    Resultado.SORTE_RARISSIMA: (
-        "repetir o mesmo trio",
-        CHANCES[Resultado.SORTE_RARISSIMA].etapa2,
-    ),
-    Resultado.MUITA_SORTE: ("formar um trio diferente", CHANCES[Resultado.MUITA_SORTE].etapa2),
+    Resultado.SORTE_RARISSIMA: ("repetir o mesmo trio", CHANCE_MESMO_TRIO_NA_SEGUNDA),
+    Resultado.MUITA_SORTE: ("formar um trio diferente", CHANCE_OUTRO_TRIO_NA_SEGUNDA),
     Resultado.COM_SORTE: ("formar um trio", CHANCE_TRIO_NA_SEGUNDA),
 }
 

@@ -1,4 +1,4 @@
-"""Testes de fumaça da fase 1: a aplicação carrega e respeita a estrutura."""
+"""Testes de fumaça: a aplicação carrega e respeita a estrutura."""
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient

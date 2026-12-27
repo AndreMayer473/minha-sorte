@@ -24,7 +24,6 @@ class ErroDeDados(Exception):
 class Reserva:
     situacao: Situacao
     numero_navegador: int  # número desta tentativa no dia, no navegador
-    numero_ip: int  # número desta tentativa no dia, no IP
 
 
 class Repositorio(Protocol):

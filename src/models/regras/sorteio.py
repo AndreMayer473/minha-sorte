@@ -6,7 +6,8 @@ gerador criptográfico do sistema operacional, feito para não ser previsto.
 
 Cada rolo é uma chamada separada de `secrets.choice` sobre a lista exata da
 etapa: nenhum rolo olha os outros e nada é sorteado de novo. A primeira etapa
-só decide se a segunda acontece; nunca o que sai nela. Não existe parâmetro para influenciar o resultado.
+só decide se a segunda acontece; nunca o que sai nela. Não existe parâmetro
+para influenciar o resultado.
 """
 
 import secrets

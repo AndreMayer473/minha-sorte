@@ -18,8 +18,8 @@ from .textos import (
 )
 
 
-def _jogada(jogada) -> list[dict]:
-    return [{"id": s, "nome": NOMES[s]} for s in jogada]
+def _simbolos(ids: tuple[str, ...]) -> list[dict]:
+    return [{"id": s, "nome": NOMES[s]} for s in ids]
 
 
 def item_para_guardar(apelido: str, tentativa: Tentativa, momento: datetime) -> dict:
@@ -58,13 +58,13 @@ def resposta_tentativa(
     passagem = linhas_passagem(apelido, tentativa)
     return {
         "numero_tentativa": numero,
-        "etapa1": _jogada(tentativa.etapa1),
+        "etapa1": _simbolos(tentativa.etapa1),
         # null: não saiu trio na primeira, então a segunda não foi jogada.
-        "etapa2": _jogada(tentativa.etapa2) if tentativa.etapa2 else None,
+        "etapa2": _simbolos(tentativa.etapa2) if tentativa.etapa2 else None,
         # Todos os símbolos de cada etapa, para o giro passar por todos e não
         # antecipar o resultado (CONTEXTO_DESIGN.md, 4.2).
-        "simbolos_da_etapa1": _jogada(SIMBOLOS_POR_ETAPA[1]),
-        "simbolos_da_etapa2": _jogada(SIMBOLOS_POR_ETAPA[2]),
+        "simbolos_da_etapa1": _simbolos(SIMBOLOS_POR_ETAPA[1]),
+        "simbolos_da_etapa2": _simbolos(SIMBOLOS_POR_ETAPA[2]),
         "resultado": resultado.value,
         "categoria": resultado.categoria.value,
         "textos": {
@@ -73,7 +73,7 @@ def resposta_tentativa(
             "detalhe": list(linhas_detalhe(resultado)),
             "aviso_limite": list(AVISO_LIMITE),
         },
-        "no_historico": guardado is not None,
+        # null: só a primeira tentativa do dia vai para o histórico (7.7).
         "item_historico": item_do_historico(guardado) if guardado else None,
     }
 

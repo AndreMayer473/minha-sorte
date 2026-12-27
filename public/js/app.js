@@ -10,6 +10,7 @@ import { criarCaptcha } from "./captcha.js";
 import { criarContador } from "./contador.js";
 import { criarHistorico } from "./historico.js";
 import { MENSAGEM_APELIDO_INVALIDO, validarApelido } from "./identificacao.js";
+import { criarImagemDoSimbolo, criarMedalha } from "./imagens.js";
 
 const PAUSA_ANTES_DO_AVISO_MS = 800; // tempo de ver o trio na máquina
 const INTERVALO_CONTADOR_MS = 10_000;
@@ -82,10 +83,7 @@ function mostrarEtapa(texto, simbolos = []) {
   el.etapaSimbolos.replaceChildren(
     ...simbolos.map((simbolo) => {
       const item = document.createElement("li");
-      const imagem = document.createElement("img");
-      imagem.src = `/img/simbolos/${simbolo.id}.svg`;
-      imagem.alt = "";
-      item.append(imagem, simbolo.nome);
+      item.append(criarImagemDoSimbolo(simbolo.id), simbolo.nome);
       return item;
     }),
   );
@@ -160,15 +158,7 @@ async function girarPrimeira(dados) {
 function abrirPassagem(dados) {
   preencher(el.passagemLinhas, dados.textos.passagem);
   el.passagemSimbolos.replaceChildren(
-    ...dados.etapa1.map((simbolo) => {
-      const medalha = document.createElement("span");
-      medalha.className = "medalha";
-      const imagem = document.createElement("img");
-      imagem.src = `/img/simbolos/${simbolo.id}.svg`;
-      imagem.alt = "";
-      medalha.append(imagem);
-      return medalha;
-    }),
+    ...dados.etapa1.map((simbolo) => criarMedalha(criarImagemDoSimbolo(simbolo.id))),
   );
   el.passagem.showModal();
 }

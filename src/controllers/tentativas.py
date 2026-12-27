@@ -1,8 +1,8 @@
 """POST /api/tentativas — uma tentativa completa (CONTEXTO_CODIGO.md, seção 5).
 
-Ordem: valida o apelido (formato e palavrões) → identifica navegador e IP → valida o captcha, se
-veio → reserva a tentativa (limites, atômico) → sorteia (a segunda
-etapa só existe se sair trio na primeira) → registra no histórico, se
+Ordem: valida o apelido (formato e palavrões) → identifica navegador e IP →
+valida o captcha, se veio → reserva a tentativa (limites, atômico) → sorteia (a
+segunda etapa só existe se sair trio na primeira) → registra no histórico, se
 for o caso (7.7) → responde (invariante 19).
 """
 

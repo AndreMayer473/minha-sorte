@@ -31,7 +31,7 @@ class RepositorioEmMemoria:
             if situacao is Situacao.LIBERADA:
                 self._contagens[k_nav] = numero_nav
                 self._contagens[k_ip] = numero_ip
-        return Reserva(situacao, numero_nav, numero_ip)
+        return Reserva(situacao, numero_nav)
 
     def registrar_no_historico(self, dia: date, item: dict, expira_em: datetime) -> None:
         with self._trava:
