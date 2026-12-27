@@ -183,6 +183,7 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `src/config.py` | `Config`, `ErroDeConfiguracao`, `carregar()`: variáveis de ambiente (seção 3) | existe |
 | `src/controllers/dependencias.py` | `obter_config`, `obter_repositorio`, `obter_captcha`, `obter_agora`: injeção de dependência do FastAPI | existe |
 | `src/controllers/tentativas.py` | `POST /api/tentativas`, `PedidoTentativa`, cookie `ms_navegador`, leitura do IP | existe |
+| `src/controllers/apelido.py` | `POST /api/apelido` e `conferir(texto)`, usada também em `tentativas.py` | existe |
 | `src/controllers/historico.py` | `GET /api/historico` e o cache de 10 s | existe |
 | `src/models/regras/` | Regras puras, sem rede (abaixo) | existe |
 | `src/models/regras/limites.py` | Constantes dos limites, `Situacao`, `avaliar`, `exige_captcha`, `aparece_no_historico` | existe |
@@ -275,6 +276,14 @@ Skills: nenhuma (o projeto não faz chamada de IA).
 - A mensagem de `indisponivel` não afirma que nada foi registrado: se a
   gravação no histórico falha depois do sorteio, a resposta é esse 503, com o
   cookie novo e sem o resultado, e a tentativa fica contada (invariante 14).
+
+**POST /api/apelido**
+
+- Entrada: `{"apelido": str}`. A tela chama ao clicar em "Continuar". Saída 200
+  `{"apelido": <normalizado>}`; recusado, 400 `apelido_invalido` ou
+  `apelido_bloqueado`. Não conta tentativa, não cria cookie nem usa o Redis.
+- `POST /api/tentativas` confere de novo com a mesma função (`conferir`): esta
+  rota dá para pular pelo F12.
 
 **GET /api/historico**
 
@@ -537,6 +546,10 @@ Frases (`{apelido}` e plurais da 7.2; onde: `frase_historico` em
   - Roda só no servidor; a recusa (`apelido_bloqueado`) não conta tentativa.
   - Três grupos: `TRECHOS` (em qualquer lugar da palavra), `PALAVRAS` (palavra
     inteira) e `SOZINHAS` (só o apelido inteiro: "Pica" não, "Pica-Pau" sim).
+  - "Meu", "meus", "minha" ou "minhas" seguido de qualquer palavra é recusado,
+    mesmo sem ofensa ("Meu amor", "Minha Sorte"): pedido do usuário
+    (27/12/2026). Colado, vale para "minha..."; "meu..." só nas formas da lista,
+    porque "Meury" e "Meurer" são nomes. Onde: `_tem_posse`.
   - Cobre acento, maiúscula, número no lugar de letra, letra repetida, letras
     separadas e enfeite nas pontas ("xxputaxx", "puta123").
   - Na dúvida, não recusar nome real. Palavra nova: conferir se não é nome ou

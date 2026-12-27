@@ -56,6 +56,13 @@ _TRECHO = re.compile(_juntar(TRECHOS))
 _PALAVRA = re.compile(rf"[\dx]*(?:{_juntar(PALAVRAS)})[\dx]*")
 _SOZINHA = re.compile(rf"[\dx]*(?:{_juntar(SOZINHAS)})[\dx]*")
 
+# "Meu" ou "minha" seguido de qualquer palavra é recusado (pedido do usuário):
+# quase sempre é piada, e a palavra que vem depois não precisa estar na lista.
+_POSSE = re.compile(_juntar(["meu", "meus", "minha", "minhas"]))
+# Colado, só "minha": "Meury" e "Meurer" são nomes de verdade. "Minhaj",
+# "Minhajul", "Minhazul" e "Minhanh" também, e ficam de fora.
+_POSSE_COLADA = re.compile(rf"(?:{_padrao('minha')})(?!s?$|j$|jul|zul|nh$)[a-z]")
+
 
 def _pedacos(apelido: str) -> list[str]:
     # Separa nos sinais e onde uma minúscula encontra uma maiúscula ("AnaMaria").
@@ -77,9 +84,26 @@ def _pode_juntar(grupo: list[str], e_o_apelido_todo: bool) -> bool:
     return len(grupo) == 1 or len(grupo[-1]) > 1
 
 
+def _tem_posse(apelido: str, pedacos: list[str]) -> bool:
+    """"Meu rabo", "o meu amor", "minhapica"; "Meu" sozinho não."""
+    for inicio in range(len(pedacos)):
+        for fim in range(inicio + 1, len(pedacos)):
+            # Junta para achar "m e u ovo" e "miNha pica" (cortado em "mi" + "nha").
+            if _POSSE.fullmatch("".join(pedacos[inicio:fim])):
+                # Pula número no meio: "meu 10 rabo". "Meu 10" passa.
+                if any(c.isalpha() for c in "".join(pedacos[fim:])):
+                    return True
+    # O "ñ" foi lido como "nh": sem este desvio, "Miñana" viraria "minha" + "na".
+    if "ñ" in apelido.casefold():
+        return False
+    return any(_POSSE_COLADA.match(p) for p in pedacos)
+
+
 def e_ofensivo(apelido: str) -> bool:
-    """True se o apelido contém palavrão ou ofensa da lista."""
+    """True se o apelido contém palavrão ou ofensa da lista, ou "meu/minha X"."""
     pedacos = _pedacos(apelido)
+    if _tem_posse(apelido, pedacos):
+        return True
     inteiro = _simplificar(apelido).strip(" ._-")
     if all(len(p) == 1 for p in pedacos):
         inteiro = "".join(pedacos)  # "p.i.c.a"

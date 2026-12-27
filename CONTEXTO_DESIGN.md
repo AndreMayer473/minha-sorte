@@ -188,7 +188,9 @@ página volta ao passo 1.
 
 **Passo 1, identificação:** cartão com o campo de apelido, o aviso de
 privacidade (literal na 7.9 do código) e o botão "Continuar" (Enter também
-continua). A máquina fica escondida. Ao continuar, o foco vai para "Jogar".
+continua). A máquina fica escondida. Ao continuar, o servidor confere o
+apelido (o botão fica desativado enquanto isso); só se ele aceitar a máquina
+aparece, e o foco vai para "Jogar".
 
 **Passo 2, jogo,** de cima para baixo:
 
@@ -287,8 +289,8 @@ Textos: seções 7.5 e 7.6 do `CONTEXTO_CODIGO.md`.
 - Aviso de limite (literal na 7.8 do código): no cartão de resultado,
   sempre.
 - Apelido inválido (conferido na tela ou recusado pelo servidor) ou bloqueado
-  pelo filtro de palavrões (só o servidor confere, ao jogar): volta ou
-  fica no passo 1, com a mensagem de erro abaixo do campo, que recebe o foco.
+  pelo filtro de palavrões (só o servidor confere, ao clicar em "Continuar" e de novo
+  ao jogar), ou sem resposta do servidor: volta ou fica no passo 1, com a mensagem de erro abaixo do campo, que recebe o foco.
 - Captcha: aparece entre a barra "Jogando como" e a máquina, só quando o
   servidor pedir, com a mensagem em estilo de aviso.
   - Modo turnstile: o widget da Cloudflare aparece sob a mensagem, em
@@ -367,6 +369,8 @@ ajustado pelo usuário sem conflito.
   (26/12/2026). → 4.1, 3.
 - **Identificar-se com o apelido vem antes de rolar a roleta**; a máquina só
   aparece depois (26/12/2026). → 4.1.
+- **O apelido é conferido ao clicar em "Continuar"**; recusado, a máquina nem
+  aparece (27/12/2026). → 4.1, 4.5.
 - **Um lugar só fala da etapa:** repetir "Etapa 1" e "Etapa 2" na tela era
   redundante; não voltar a isso (26/12/2026). → 4.2.
 - **Um clique em "Jogar" por etapa:** a primeira dá o resultado; com trio, um

@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from src.config import ErroDeConfiguracao
-from src.controllers import historico, tentativas
+from src.controllers import apelido, historico, tentativas
 from src.models.dados.repositorio import ErroDeDados
 from src.models.externos.captcha import ErroDeCaptcha
 from src.views.respostas import resposta_erro
@@ -19,6 +19,7 @@ from src.views.respostas import resposta_erro
 # O FastAPI publica sozinho páginas que descrevem a API (/docs, /redoc e
 # /openapi.json). Quem joga não precisa delas: desligadas.
 app = FastAPI(title="Minha Sorte", docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(apelido.router)
 app.include_router(tentativas.router)
 app.include_router(historico.router)
 

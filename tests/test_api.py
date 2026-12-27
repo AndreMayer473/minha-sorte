@@ -396,6 +396,28 @@ def test_falha_ao_gravar_historico_responde_indisponivel_com_cookie(
     assert jogar(cliente).json()["numero_tentativa"] == 2  # a 1ª ficou contada
 
 
+# --- Conferência do apelido ao clicar em "Continuar" (7.9) -------------------
+
+
+def test_conferir_apelido_aceito_nao_conta_tentativa(cliente):
+    r = cliente.post("/api/apelido", json={"apelido": "  João   Silva "})
+    assert (r.status_code, r.json()) == (200, {"apelido": "João Silva"})
+    assert "set-cookie" not in r.headers
+    assert cliente.get("/api/historico").json()["itens"] == []
+    assert jogar(cliente).json()["numero_tentativa"] == 1
+
+
+@pytest.mark.parametrize(
+    ("apelido", "erro"),
+    [("Meu toba", "apelido_bloqueado"), ("a", "apelido_invalido"), ("<b>", "apelido_invalido")],
+)
+def test_conferir_apelido_recusado(cliente, apelido, erro):
+    # As duas rotas dão a mesma resposta: a tela não pode ser o único filtro.
+    for r in (cliente.post("/api/apelido", json={"apelido": apelido}), jogar(cliente, apelido)):
+        assert r.status_code == 400
+        assert r.json() == {"erro": erro, "mensagem": MENSAGENS_DE_ERRO[erro]}
+
+
 # --- Pedidos feitos para atrapalhar -----------------------------------------
 
 

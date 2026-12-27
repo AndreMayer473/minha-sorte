@@ -1,7 +1,8 @@
 // Primeiro passo da tela: conferir o apelido antes de mostrar a máquina.
 // É só uma resposta rápida para a pessoa: quem decide é o servidor
 // (src/models/regras/apelido.py), que valida de novo em cada tentativa.
-// O filtro de palavrões roda só lá: a lista não vai para o navegador.
+// O filtro de palavrões roda só lá (POST /api/apelido, ao clicar em
+// "Continuar"): a lista não vai para o navegador.
 
 // Igual a MENSAGENS_DE_ERRO["apelido_invalido"]; tests/test_tela.py confere.
 export const MENSAGEM_APELIDO_INVALIDO =

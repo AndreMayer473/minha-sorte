@@ -15,13 +15,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.config import Config
 from src.models.dados.repositorio import ErroDeDados, Repositorio
 from src.models.externos.captcha import ValidadorCaptcha
-from src.models.regras import apelido as regra_apelido
 from src.models.regras import dia, identificacao, limites
-from src.models.regras.filtro_apelido import e_ofensivo
 from src.models.regras.limites import Situacao
 from src.models.regras.sorteio import sortear_tentativa
 from src.views import respostas
 
+from .apelido import conferir
 from .dependencias import obter_agora, obter_captcha, obter_config, obter_repositorio
 
 router = APIRouter()
@@ -80,11 +79,9 @@ def criar_tentativa(
     captcha: ValidadorCaptcha = Depends(obter_captcha),
     agora: datetime = Depends(obter_agora),
 ) -> JSONResponse:
-    apelido = regra_apelido.validar(pedido.apelido)
-    if apelido is None:
-        return _json(400, respostas.resposta_erro("apelido_invalido"))
-    if e_ofensivo(apelido):
-        return _json(400, respostas.resposta_erro("apelido_bloqueado"))
+    apelido, erro = conferir(pedido.apelido)
+    if erro:
+        return _json(400, respostas.resposta_erro(erro))
 
     chave_cookie, chave_ip = config.exigir_chaves()
 

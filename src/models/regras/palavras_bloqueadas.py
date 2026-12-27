@@ -32,6 +32,7 @@ PALAVRAS = """
     xereca boquete boqueteiro boqueteira cona viado viados viada bicha bichas
     bichona sapatao sapatona baitola boiola corno cornos corna vadia vadias
     vagabunda vagabundas rapariga penis vagina clitoris porno mongoloide
+    meurabo meupau meupinto meupiru toba tobas meutoba seutoba brioco fiofo furico
     macacopreto macacapreta pretofedido pretafedida negrofedido negrafedida
     chupameupau chupapau chuparola chupapica fdp vsf vtnc vtmnc pqp nazi nazis
 

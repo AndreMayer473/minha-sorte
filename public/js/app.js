@@ -4,7 +4,7 @@
 // o segundo clique só mostra a que estava guardada em `pendente`.
 // A animação mora em animacao.js; aqui não se decide nada sobre o resultado.
 
-import { MENSAGEM_SEM_CONEXAO, buscarHistorico, jogar } from "./api.js";
+import { MENSAGEM_SEM_CONEXAO, buscarHistorico, conferirApelido, jogar } from "./api.js";
 import { animarJogada, esperar, mostrarRolosParados, puxarAlavanca, soltarConfetes } from "./animacao.js";
 import { criarCaptcha } from "./captcha.js";
 import { criarContador } from "./contador.js";
@@ -22,6 +22,7 @@ const $ = (id) => document.getElementById(id);
 const el = {
   identificacao: $("identificacao"),
   apelido: $("apelido"),
+  continuar: $("continuar"),
   erroApelido: $("erro-apelido"),
   jogo: $("jogo"),
   jogadorNome: $("jogador-nome"),
@@ -260,11 +261,29 @@ async function tentar(tokenCaptcha) {
   }
 }
 
-el.identificacao.addEventListener("submit", (evento) => {
+// A máquina só aparece depois que o servidor aceita o apelido.
+el.identificacao.addEventListener("submit", async (evento) => {
   evento.preventDefault();
-  apelido = validarApelido(el.apelido.value);
-  if (apelido) irParaJogo();
-  else irParaIdentificacao(MENSAGEM_APELIDO_INVALIDO);
+  if (el.continuar.disabled) return; // já está conferindo
+  const digitado = validarApelido(el.apelido.value);
+  if (!digitado) {
+    irParaIdentificacao(MENSAGEM_APELIDO_INVALIDO);
+    return;
+  }
+  el.continuar.disabled = true;
+  let erro = null;
+  try {
+    const { ok, dados } = await conferirApelido(digitado);
+    // Um Wi-Fi com tela de login responde 200 com outra página: sem apelido, não vale.
+    if (ok && dados.apelido) apelido = dados.apelido;
+    else erro = dados.mensagem || MENSAGEM_SEM_CONEXAO;
+  } catch {
+    erro = MENSAGEM_SEM_CONEXAO;
+  } finally {
+    el.continuar.disabled = false;
+  }
+  if (erro) irParaIdentificacao(erro);
+  else irParaJogo();
 });
 
 el.trocar.addEventListener("click", () => irParaIdentificacao());
