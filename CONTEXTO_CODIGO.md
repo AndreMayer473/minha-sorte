@@ -75,16 +75,17 @@ a regra vigente é a deste arquivo e do de design.
   `CLAUDE.md`, `AGENTS.md`, `README.md`, equipe de agentes e teste de fumaça.
 - **Fase 2 (regras do jogo) concluída:** sorteio, classificação,
   probabilidades e textos, com testes.
-- **Fases 3 (API e dados) e 4 (tela provisória) prontas para teste local**,
-  aguardando validação do usuário. Foram feitas juntas por decisão dele
-  (26/12/2026): quer o programa pronto para testar; segurança, IP etc. ficam
-  para quando subir na Vercel.
-- **No ar para teste** em https://minha-sorte-seven.vercel.app (o endereço
+- **Fases 3 (API e dados), 4 (tela), 5 (segurança) e 6 (publicação)
+  concluídas** em 27/12/2026.
+- **No ar** em https://minha-sorte-seven.vercel.app (o endereço
   `minha-sorte.vercel.app` é de terceiros). Repositório público:
   https://github.com/AndreMayer473/minha-sorte. Função e Upstash em São Paulo
   (`gru1`), planos gratuitos.
-- **Captcha (Turnstile) no ar.** Falta antes de divulgar: revisão de
-  segurança.
+- **Captcha (Turnstile) no ar.**
+- Testado ao vivo em 27/12/2026, só com pedidos recusados: campo extra e texto
+  malformado (422), cookie e token de captcha inventados, palavrão, histórico
+  com parâmetro ou `Authorization` (400), `/docs` (404) e cabeçalhos do
+  `vercel.json`.
 - **Filtro de palavrões no ar (7.9)**, testado ao vivo em 27/12/2026.
 - Testado ao vivo em 27/12/2026: chaves da Vercel aceitas, token falso recusado
   (403), captcha pedido também pela contagem do IP (na 8ª jogada de um
@@ -93,7 +94,7 @@ a regra vigente é a deste arquivo e do de design.
   imports `src.…`, variáveis `KV_REST_API_*`, script Lua, `MULTI`, contagem por
   navegador, só a 1ª jogada no histórico e cookie HttpOnly/Secure. Jogada em
   0,1 a 0,3 s.
-- Medido em 27/12/2026: 182 testes passando em cerca de 3 s.
+- Medido em 27/12/2026: 443 testes passando em cerca de 5 s.
 - Medido em 27/12/2026 no Chrome headless, com as chaves de teste do
   Turnstile: aprovação (360 e 320 px), falha do widget, recusa pelo servidor
   (sem repetição infinita) e desafio interativo.
@@ -690,25 +691,24 @@ invariantes 1 a 6 são os princípios invioláveis do usuário.
 
 ## 10. Pendências e limitações
 
-**Fases seguintes** (cada uma termina com testes, resumo e aprovação do
-usuário):
+Todas as fases estão concluídas; o passo a passo do deploy está no `README.md`.
 
-- Fase 5 — segurança: cookie, IP e captcha (o filtro de apelidos está pronto).
-- Fase 6 — publicação: revisão, passo a passo do deploy gratuito e README
-  final.
-
-**A confirmar:**
+**A confirmar** (opcionais: o usuário deu a segurança por suficiente em
+27/12/2026):
 
 - Testar ao vivo no Upstash o bloqueio da 101ª por IP, cliques simultâneos e a expiração à meia-noite.
-- Confirmar na Vercel o IP pelo cabeçalho. Fora dela o código cai no
-  `x-forwarded-for`, que pode ser forjado.
-- **Gasto da cota do Redis:** um IP já bloqueado, ou que deve o captcha, roda o
-  script Lua a cada POST. Proposta: limitar a taxa no firewall da Vercel;
-  confirmar antes o que o plano Hobby permite.
-- POST com `token_captcha` falso consulta a Cloudflare antes de qualquer
-  limite por IP.
+- Confirmar na Vercel que `X-Forwarded-For` e `X-Vercel-Forwarded-For` enviados
+  pelo navegador não valem: um `fetch` no console (F12) pode mandar os dois, e
+  o código confia neles. Fora da Vercel, podem ser forjados.
 - Conferir no painel do Turnstile se só o endereço do site está cadastrado: o
   servidor não confere o hostname.
+
+**Alvo da proteção** (decisão do usuário, 27/12/2026): não dar para burlar pelo
+F12 do navegador. Robô e ataque dedicado ficam de fora; não propor de novo o
+firewall da Vercel. Por isso é aceito: IP bloqueado ou que deve o captcha ainda
+roda o script Lua a cada POST; `token_captcha` falso consulta a Cloudflare antes
+do limite por IP; grafias com `%` do endereço do histórico
+(`/api/%68istorico`) têm cache próprio na CDN.
 
 **Limitações aceitas:** o filtro de apelidos não pega tudo (7.9); contagem por navegador reinicia em aba anônima, outro
 aparelho ou VPN (7.8).
