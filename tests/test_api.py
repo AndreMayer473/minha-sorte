@@ -252,6 +252,18 @@ def test_apelido_invalido_e_recusado_sem_contar(cliente, apelido):
     assert jogar(cliente).json()["numero_tentativa"] == 1
 
 
+@pytest.mark.parametrize("apelido", ["puta", "c4ralho", "f.u.c.k", "Mierda", "Filho da Puta"])
+def test_apelido_ofensivo_e_recusado_sem_contar(cliente, apelido):
+    r = jogar(cliente, apelido)
+    assert r.status_code == 400
+    assert r.json() == {
+        "erro": "apelido_bloqueado",
+        "mensagem": "Este apelido não é permitido. Escolha outro.",
+    }
+    assert cliente.get("/api/historico").json()["itens"] == []
+    assert jogar(cliente).json()["numero_tentativa"] == 1
+
+
 def test_apelido_e_normalizado(cliente):
     r = jogar(cliente, "  João   da  Silva ").json()
     assert r["textos"]["resultado"][0].startswith("João da Silva, você")

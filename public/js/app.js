@@ -243,7 +243,7 @@ async function tentar(tokenCaptcha) {
       } else {
         mostrarResultado(dados);
       }
-    } else if (dados.erro === "apelido_invalido") {
+    } else if (dados.erro === "apelido_invalido" || dados.erro === "apelido_bloqueado") {
       irParaIdentificacao(dados.mensagem);
     } else if (dados.erro === "captcha_necessario") {
       // Token recusado: não mostra outro widget sozinho. Ele pode aprovar sem

@@ -1,6 +1,6 @@
 """POST /api/tentativas — uma tentativa completa (CONTEXTO_CODIGO.md, seção 5).
 
-Ordem: valida o apelido → identifica navegador e IP → valida o captcha, se
+Ordem: valida o apelido (formato e palavrões) → identifica navegador e IP → valida o captcha, se
 veio → reserva a tentativa (limites, atômico) → sorteia (a segunda
 etapa só existe se sair trio na primeira) → registra no histórico, se
 for o caso (7.7) → responde (invariante 19).
@@ -17,6 +17,7 @@ from src.models.dados.repositorio import ErroDeDados, Repositorio
 from src.models.externos.captcha import ValidadorCaptcha
 from src.models.regras import apelido as regra_apelido
 from src.models.regras import dia, identificacao, limites
+from src.models.regras.filtro_apelido import e_ofensivo
 from src.models.regras.limites import Situacao
 from src.models.regras.sorteio import sortear_tentativa
 from src.views import respostas
@@ -82,6 +83,8 @@ def criar_tentativa(
     apelido = regra_apelido.validar(pedido.apelido)
     if apelido is None:
         return _json(400, respostas.resposta_erro("apelido_invalido"))
+    if e_ofensivo(apelido):
+        return _json(400, respostas.resposta_erro("apelido_bloqueado"))
 
     chave_cookie, chave_ip = config.exigir_chaves()
 

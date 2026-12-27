@@ -25,6 +25,13 @@ def test_mensagem_de_apelido_invalido_igual_a_do_servidor():
     assert f'"{MENSAGENS_DE_ERRO["apelido_invalido"]}"' in _js("identificacao.js")
 
 
+def test_apelido_recusado_volta_para_a_identificacao():
+    app = _js("app.js")
+    for codigo in ("apelido_invalido", "apelido_bloqueado"):
+        assert codigo in MENSAGENS_DE_ERRO
+        assert f'dados.erro === "{codigo}"' in app
+
+
 def test_historico_reconhece_o_plural_de_cada_simbolo():
     # O desenho do trio no histórico é escolhido pelo plural que está na frase.
     bloco = re.search(r"SIMBOLO_DO_PLURAL = \{(.*?)\}", _js("historico.js"), re.S).group(1)

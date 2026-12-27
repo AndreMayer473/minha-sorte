@@ -2,7 +2,7 @@
 
 De 2 a 20 caracteres: letras (com acento), números, espaço, ponto, hífen e
 sublinhado. Espaços do começo e do fim saem, e espaços repetidos viram um.
-O filtro de palavrões entra na fase 5.
+O filtro de palavrões fica em `filtro_apelido.py`.
 """
 
 import re

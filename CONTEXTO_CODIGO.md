@@ -83,10 +83,12 @@ a regra vigente é a deste arquivo e do de design.
   `minha-sorte.vercel.app` é de terceiros). Repositório público:
   https://github.com/AndreMayer473/minha-sorte. Função e Upstash em São Paulo
   (`gru1`), planos gratuitos.
-- O código do Turnstile está pronto e testado com as chaves de teste. Faltam
-  antes de divulgar: criar o widget na Cloudflare e cadastrar as duas chaves na
-  Vercel (até lá a 11ª tentativa não passa em produção), filtro de palavrões e
-  revisão de segurança.
+- **Captcha (Turnstile) no ar.** Falta antes de divulgar: revisão de
+  segurança.
+- **Filtro de palavrões pronto (7.9)**, testado no PC; ainda não publicado.
+- Testado ao vivo em 27/12/2026: chaves da Vercel aceitas, token falso recusado
+  (403), captcha pedido também pela contagem do IP (na 8ª jogada de um
+  navegador novo) e, conferido pelo usuário, a cada 10 jogadas.
 - Testado ao vivo em 27/12/2026, com 3 jogadas: `public/index.html` em `/`,
   imports `src.…`, variáveis `KV_REST_API_*`, script Lua, `MULTI`, contagem por
   navegador, só a 1ª jogada no histórico e cookie HttpOnly/Secure. Jogada em
@@ -159,6 +161,7 @@ por padrão.
 | `tests/test_api.py` | Testes obrigatórios 5 a 9 (campo extra, limites e captcha, simultaneidade, meia-noite, apelido), cookie, histórico, falha do Redis e sorteio só depois dos limites |
 | `tests/test_captcha.py` | Validação do Turnstile sem rede, escolha do validador e fluxo do captcha na API |
 | `tests/test_regras_fase3.py` | Limites, dia, apelido e identificação (cookie e HMAC do IP) |
+| `tests/test_filtro_apelido.py` | Filtro de palavrões: nomes que passam, palavrões e disfarces recusados, e toda palavra da lista é recusada |
 | `tests/test_tela.py` | Aviso de privacidade e mensagem de apelido inválido iguais aos do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, um SVG por símbolo, JS sem `innerHTML`, cor hex só no `:root` do CSS |
 
 ## 4. Topologia dos arquivos
@@ -181,7 +184,9 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `src/models/regras/` | Regras puras, sem rede (abaixo) | existe |
 | `src/models/regras/limites.py` | Constantes dos limites, `Situacao`, `avaliar`, `exige_captcha`, `aparece_no_historico` | existe |
 | `src/models/regras/dia.py` | `agora()`, `dia_de`, `proxima_meia_noite` (America/Sao_Paulo) | existe |
-| `src/models/regras/apelido.py` | `normalizar`, `validar` (sem filtro de palavrões ainda) | existe |
+| `src/models/regras/apelido.py` | `normalizar`, `validar` (só o formato) | existe |
+| `src/models/regras/filtro_apelido.py` | `e_ofensivo(apelido)`: filtro de palavrões (7.9) | existe |
+| `src/models/regras/palavras_bloqueadas.py` | A lista do filtro: `TRECHOS`, `PALAVRAS`, `SOZINHAS` | existe |
 | `src/models/regras/identificacao.py` | Cookie assinado com HMAC (`assinar`, `verificar`) e `hash_do_ip` (IP com a data) | existe |
 | `src/models/regras/simbolos.py` | Identificadores dos símbolos, `SIMBOLOS_POR_ETAPA`, `NOMES` (rótulo na máquina, com acento e maiúscula), `PLURAIS`, tipo `Jogada`, `trio(jogada)` e dataclass `Tentativa` (imutável; `etapa2` é None sem trio na primeira; recusa símbolo fora da etapa, número errado de rolos e segunda etapa sem trio na primeira) | existe |
 | `src/models/regras/sorteio.py` | `sortear_jogada(etapa)`, `sortear_tentativa()` | existe |
@@ -230,7 +235,7 @@ Skills: nenhuma (o projeto não faz chamada de IA).
 
 - Entrada: `{"apelido": str, "token_captcha": str|null}`. Campo extra → 422
   (invariante 24).
-- Ordem: valida o apelido → identifica navegador e IP → valida o captcha, se
+- Ordem: valida o apelido (formato e palavrões) → identifica navegador e IP → valida o captcha, se
   veio → reserva a tentativa (limites, atômico) → sorteia (7.1) → registra no histórico → responde (invariante 19).
 - Saída 200:
 
@@ -254,6 +259,7 @@ Skills: nenhuma (o projeto não faz chamada de IA).
 | Status | `erro` | `mensagem` |
 |---|---|---|
 | 400 | `apelido_invalido` | `Use de 2 a 20 caracteres: letras, números, espaço, ponto, hífen ou sublinhado.` |
+| 400 | `apelido_bloqueado` | `Este apelido não é permitido. Escolha outro.` |
 | 400 | `cookie_invalido` (apaga o cookie) | `Não foi possível reconhecer este navegador. Recarregue a página.` |
 | 403 | `captcha_necessario` (+ `modo_captcha`: `"local"`, `"turnstile"` ou null; + `chave_site_captcha`: só no modo `"turnstile"`, senão null) | `Confirme que você não é um robô para continuar.` |
 | 429 | `limite_diario` | `O limite de tentativas de hoje foi atingido. O jogo libera de novo à meia-noite (horário de Brasília).` |
@@ -317,8 +323,13 @@ vivo):
   resposta delas não traz `action`.
 - Plano gratuito: 20 widgets, 10 hostnames por widget, sem curinga, desafios
   ilimitados; não exige domínio na Cloudflare.
-- A documentação não diz se um hostname `*.vercel.app` é aceito: confirmar ao
-  cadastrar. O servidor não confere o hostname: a restrição é a do painel.
+- Hostname `minha-sorte-seven.vercel.app` aceito (testado ao vivo; a
+  documentação não diz). Endereço novo, como o de preview, precisa ser
+  cadastrado no painel do widget. O servidor não confere o hostname: a
+  restrição é a do painel.
+- Conferir as chaves em produção sem gastar tentativa: POST com um
+  `token_captcha` falso. 403 com `modo_captcha` `turnstile` = chaves certas;
+  503 = problema na chave secreta ou na consulta.
 
 ## 7. Regras de domínio
 
@@ -503,7 +514,24 @@ Frases (`{apelido}` e plurais da 7.2; onde: `frase_historico` em
   `apelido.py`: mude lá também.
 - Recusa os caracteres invisíveis U+115F, U+1160, U+3164 e U+FFA0
   (`_LETRAS_INVISIVEIS`), porque passam em `isalpha()`.
-- Passa por um filtro de palavrões (como fazer: seção 10).
+- **Filtro de palavrões** (decisões do usuário, 27/12/2026): lista própria, em
+  português, inglês e espanhol; não acrescentar outras línguas. Recusa
+  palavrões, termos sexuais explícitos e ofensas a grupos; xingamento leve
+  ("idiota", "burro") passa. Outros alfabetos continuam aceitos.
+  Onde: `filtro_apelido.py` e `palavras_bloqueadas.py`.
+  - Roda só no servidor; a recusa (`apelido_bloqueado`) não conta tentativa.
+  - Três grupos: `TRECHOS` (em qualquer lugar da palavra), `PALAVRAS` (palavra
+    inteira) e `SOZINHAS` (só o apelido inteiro: "Pica" não, "Pica-Pau" sim).
+  - Cobre acento, maiúscula, número no lugar de letra, letra repetida, letras
+    separadas e enfeite nas pontas ("xxputaxx", "puta123").
+  - Na dúvida, não recusar nome real. Palavra nova: conferir se não é nome ou
+    parte de nome ("Porras", "Maricá", "Fodé" e "Kike" passam de propósito) e
+    pôr o caso em `tests/test_filtro_apelido.py`.
+  - Medido em 27/12/2026: 0 recusas nos 20 mil nomes mais comuns do IBGE e 16
+    em 87.811 sobrenomes do mundo, todos iguais a um palavrão ("Fuck", "Pica").
+  - Bibliotecas prontas foram testadas e descartadas (wiqaya, glin-profanity,
+    ValX, badwords-py): recusam "João Pinto" e "Aranha" ou deixam passar
+    ofensas comuns em português.
 - Não pedir data de nascimento, e-mail nem qualquer outro dado.
 - Antes de jogar, a tela avisa: `Seu apelido e o resultado da sua primeira tentativa do dia aparecem no histórico público.`
   (`AVISO_PRIVACIDADE` em `src/views/textos.py`).
@@ -646,25 +674,20 @@ invariantes 1 a 6 são os princípios invioláveis do usuário.
 **Fases seguintes** (cada uma termina com testes, resumo e aprovação do
 usuário):
 
-- Fase 5 — segurança: cookie, IP, captcha e filtro de apelidos.
+- Fase 5 — segurança: cookie, IP e captcha (o filtro de apelidos está pronto).
 - Fase 6 — publicação: revisão, passo a passo do deploy gratuito e README
   final.
 
 **A confirmar:**
 
-- Testar ao vivo no Upstash os limites por IP, o captcha, cliques simultâneos
-  e a expiração à meia-noite.
+- Testar ao vivo no Upstash o bloqueio da 101ª por IP, cliques simultâneos e a expiração à meia-noite.
 - Confirmar na Vercel o IP pelo cabeçalho. Fora dela o código cai no
   `x-forwarded-for`, que pode ser forjado.
-- Turnstile: criar o widget na Cloudflare, cadastrar as chaves na Vercel e
-  testar ao vivo. Sem isso, a 11ª tentativa fica impossível em produção.
-- Filtro de palavrões: lista própria em português ou biblioteca. Decidir com o
-  usuário na fase 5.
 - `/docs` do FastAPI está exposto. Decidir na publicação.
 - O cliente do Upstash está sem timeout (o padrão da biblioteca é `None`).
   Resolver antes de publicar.
 
-**Limitações aceitas:** contagem por navegador reinicia em aba anônima, outro
+**Limitações aceitas:** o filtro de apelidos não pega tudo (7.9); contagem por navegador reinicia em aba anônima, outro
 aparelho ou VPN (7.8).
 
 **Observação de ambiente:** o projeto está dentro do OneDrive, que sincroniza

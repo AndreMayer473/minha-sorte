@@ -286,7 +286,8 @@ Textos: seções 7.5 e 7.6 do `CONTEXTO_CODIGO.md`.
 
 - Aviso de limite (literal na 7.8 do código): no cartão de resultado,
   sempre.
-- Apelido inválido (conferido na tela ou recusado pelo servidor): volta ou
+- Apelido inválido (conferido na tela ou recusado pelo servidor) ou bloqueado
+  pelo filtro de palavrões (só o servidor confere, ao jogar): volta ou
   fica no passo 1, com a mensagem de erro abaixo do campo, que recebe o foco.
 - Captcha: aparece entre a barra "Jogando como" e a máquina, só quando o
   servidor pedir, com a mensagem em estilo de aviso.

@@ -27,6 +27,7 @@ AVISO_LIMITE = (
 
 MENSAGENS_DE_ERRO = {
     "apelido_invalido": "Use de 2 a 20 caracteres: letras, números, espaço, ponto, hífen ou sublinhado.",
+    "apelido_bloqueado": "Este apelido não é permitido. Escolha outro.",
     "captcha_necessario": "Confirme que você não é um robô para continuar.",
     "limite_diario": (
         "O limite de tentativas de hoje foi atingido. "
