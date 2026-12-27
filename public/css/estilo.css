@@ -71,6 +71,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
+  display: flex; /* com .pagina ocupando a sobra, o rodapé fica no fim da janela mesmo com pouco conteúdo */
+  flex-direction: column;
   margin: 0;
   min-height: 100vh;
   background: radial-gradient(ellipse 60rem 40rem at 50% 14rem, var(--cor-pagina-clara), var(--cor-pagina)) var(--cor-pagina) no-repeat;
@@ -85,6 +87,8 @@ body {
 p { margin: 0; }
 
 .pagina {
+  flex: 1;
+  width: 100%;
   max-width: var(--largura-max);
   margin: 0 auto;
   padding: var(--esp-5) var(--esp-4) var(--esp-7);
@@ -549,6 +553,30 @@ p { margin: 0; }
 }
 
 .faq__resposta ul { margin: 0; padding-left: var(--esp-5); }
+
+/* --- Página de versões ------------------------------------------------ */
+
+.versoes { margin: 0; list-style: none; }
+.versoes li + li { padding-top: var(--esp-3); border-top: 1px solid var(--cor-borda); }
+.versoes__numero { margin: 0; font-size: var(--fonte-base); color: var(--cor-primaria); }
+
+/* --- Rodapé e links sobre a página ------------------------------------ */
+
+.rodape {
+  padding: 0 var(--esp-4) var(--esp-4);
+  font-size: var(--fonte-pequena);
+  text-align: center;
+  color: var(--cor-sobre-pagina-suave);
+}
+
+.rodape__coracao { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
+
+.link-pagina {
+  display: inline-block;
+  align-self: center;
+  padding: var(--esp-4) 0; /* com a linha do texto, passa do alvo mínimo de toque */
+  color: var(--cor-sobre-pagina);
+}
 
 /* --- Pop-ups: segunda etapa e histórico -------------------------------- */
 

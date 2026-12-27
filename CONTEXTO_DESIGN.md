@@ -18,7 +18,7 @@
 | 1 | Princípios |
 | 2 | Identidade visual (provisória) |
 | 3 | Componentes |
-| 4 | O desenho de cada entrega (4.1 página · 4.2 máquina e animação · 4.3 resultado e efeitos · 4.4 histórico · 4.5 avisos e erros · 4.6 receita para uma entrega nova · 4.7 perguntas frequentes) |
+| 4 | O desenho de cada entrega (4.1 página do jogo · 4.2 máquina e animação · 4.3 resultado e efeitos · 4.4 histórico · 4.5 avisos e erros · 4.6 receita para uma entrega nova · 4.7 perguntas frequentes · 4.8 página de versões) |
 | 5 | Interface |
 | 6 | Armadilhas visuais já descobertas |
 | 7 | Decisões vigentes do usuário |
@@ -58,7 +58,8 @@ Valem para toda tela. Não renumere: são citados ("princípio 6").
    lógica da tela (pedir, aguardar, mostrar) fica em outro. O sorteio é do
    servidor (invariante 4 do código).
 9. **Sem emojis, som novo ou identidade visual definitiva sem consultar o
-   usuário.** O som que existe está na 4.2.
+   usuário.** O som que existe está na 4.2; o coração do rodapé, pedido pelo
+   usuário, é SVG (7.1).
 10. **Símbolos em SVG de estilo plano, com duas tonalidades** (`viewBox` de
     96), um arquivo por símbolo (`public/img/simbolos/<nome>.svg`), para trocar
     sem mexer no código.
@@ -80,7 +81,7 @@ gabinete está nas cores do próprio `img/maquina.svg`.
 | Variável CSS | Hex | Uso |
 |---|---|---|
 | `--cor-pagina` / `--cor-pagina-clara` | `#0E3529` / `#1D5F4C` | Degradê radial da página (clara no centro); `theme-color` é a escura |
-| `--cor-sobre-pagina` / `--cor-sobre-pagina-suave` | `#FFFFFF` / `#CFE3DB` | Texto direto sobre a página: contador, linha da etapa |
+| `--cor-sobre-pagina` / `--cor-sobre-pagina-suave` | `#FFFFFF` / `#CFE3DB` | Texto direto sobre a página: contador, linha da etapa e, na clara, links; na suave, também o traço do rodapé |
 | `--cor-titulo` | `#F6D680` | Título do site, pontos do contador, contorno das janelas na "sorte raríssima" |
 | `--cor-fundo` | `#F6F4EF` | Janelas dos rolos e medalhas de enfeite |
 | `--cor-superficie` | `#FFFFFF` | Cartões, campo, medalhas, anel de foco, brilho da bola da alavanca |
@@ -104,13 +105,15 @@ gabinete está nas cores do próprio `img/maquina.svg`.
 | `--cor-desativado` / `--cor-desativado-texto` | `#D5D8D4` / `#4A5058` | Botão desativado durante a animação |
 | `--cor-confete-1` a `--cor-confete-4` | `#1E6B58`, `#F2C94C`, `#E03131`, `#1971C2` | Só confetes |
 
-Contraste medido em 26/12/2026 (fórmula WCAG 2):
+Contraste medido em 26/12/2026 (fórmula WCAG 2; o coração, `#FF4B4B` no próprio
+`img/coracao.svg`, em 27/12/2026):
 
 | Par | Contraste |
 |---|---|
 | título / página clara · / página | 5,3:1 · 9,5:1 |
 | texto sobre a página / clara · / escura | 7,5:1 · 13,5:1 |
 | texto suave sobre a página / clara · / escura | 5,6:1 · 10,0:1 |
+| coração do rodapé / página clara · / escura | 2,3:1 · 4,1:1 |
 | branco / jogar clara · / jogar | 4,6:1 · 5,6:1 |
 | texto da placa / placa | 13,9:1 |
 | texto / superfície · texto suave / superfície | 15,8:1 · 6,8:1 |
@@ -178,11 +181,13 @@ completam os ícones. O gabinete é `public/img/maquina.svg`. Favicon:
 | **Item do histórico** | Medalha(s) à esquerda; frase com o apelido em negrito e, embaixo, o tempo em fonte pequena e texto suave. Trio: fundo de sorte e borda primária nas medalhas. Raríssima: fundo ouro e borda ouro nas medalhas. "Sem sorte": texto suave, sem fundo |
 | **Item do FAQ** (`.faq__item`) | `<details>` nativo (teclado e leitor de tela sem JS): pergunta na cor primária e negrito, altura mínima 48 px, linha decorativa entre os itens; a resposta abre embaixo |
 | **Aviso** | Fundo e texto de aviso, raio do botão, fonte pequena |
+| **Rodapé** (`.rodape`) | Nas duas páginas: "Feito com ♥ por André Mayer - Versão: X", fonte pequena, centralizado, com dois links (`.link-pagina`): "Feito com ♥ por André Mayer" abre o GitHub do usuário em outra aba, para não perder a jogada, e "Versão: X" abre a 4.8. Fica no fim da janela mesmo com pouco conteúdo (`body` em flex e `.pagina` com `flex: 1`). O coração é `img/coracao.svg`, com `alt="amor"` |
+| **Link sobre a página** (`.link-pagina`) | Link direto no fundo verde: branco, sublinhado, com espaço em cima e embaixo para passar de 48 px de altura |
 | **Mensagem de erro** | Texto na cor de erro, logo abaixo do elemento a que se refere, com `role="alert"`. O erro geral, sobre a página, tem fundo superfície |
 
 ## 4. O desenho de cada entrega
 
-### 4.1 Página (única)
+### 4.1 Página do jogo
 
 Uma só coluna, centralizada, sobre o fundo verde-escuro, com o título
 "Jogue e teste a sua sorte" no topo (`--fonte-titulos`, `--cor-titulo`) e dois passos. Recarregar a
@@ -208,7 +213,7 @@ aparece sozinha, e o foco vai para "Jogar".
 
 **Abaixo dos passos:** a área do resultado (cartão, botão de detalhe, aviso de
 limite), o histórico do dia e as perguntas frequentes (4.7), estes dois
-visíveis nos dois passos.
+visíveis nos dois passos. Por último, o rodapé (seção 3).
 
 ### 4.2 Máquina e animação
 
@@ -342,7 +347,7 @@ Textos: seções 7.5 e 7.6 do `CONTEXTO_CODIGO.md`.
 
 ### 4.7 Perguntas frequentes
 
-- Último bloco da página, depois do histórico: cartão branco com o título
+- Último bloco antes do rodapé, depois do histórico: cartão branco com o título
   "Perguntas frequentes" e 7 itens (seção 3), todos fechados ao abrir a página.
   O topo colorido fica só no histórico, que é o destaque.
 - Texto fixo em `public/index.html`; `tests/test_tela.py` confere os números
@@ -350,9 +355,22 @@ Textos: seções 7.5 e 7.6 do `CONTEXTO_CODIGO.md`.
 - As categorias são explicadas pela condição, sem a chance de cada uma, para
   não compará-las. A chance citada é a de formar trio em cada etapa.
 
+### 4.8 Página de versões
+
+- `public/versoes.html`, sem JS, com o mesmo fundo e a mesma coluna do jogo.
+  Chega-se pelo número da versão no rodapé.
+- De cima para baixo: título "Versões do jogo"; um cartão com a lista da mais
+  nova para a mais antiga (número na cor primária e uma frase, separados por
+  linha decorativa); o link "Voltar ao jogo"; o mesmo rodapé.
+- O que escrever em cada versão: 7.12 do `CONTEXTO_CODIGO.md`.
+- O link da versão funciona também durante a jogada. Consequência aceita: sair
+  por ele equivale a recarregar a página (invariante 19 do código); a tentativa
+  já está contada, e a volta cai no passo 1.
+
 ## 5. Interface
 
-- Página única, sem menu nem navegação.
+- Duas páginas, a do jogo (4.1) e a de versões (4.8), sem menu; a ligação é o
+  link do rodapé.
 - Só tema claro por enquanto (tema escuro: pendência, sem decisão).
 - Idioma pt-BR (`<html lang="pt-BR">`).
 
@@ -389,6 +407,11 @@ ajustado pelo usuário sem conflito.
 - **O título no topo da página é "Jogue e teste a sua sorte"**; não voltar a
   "Minha Sorte" ali. A aba do navegador continua com o nome do projeto
   (27/12/2026). → 4.1.
+- **Rodapé "Feito com ♥ por André Mayer - Versão: X",** com o coração vermelho
+  em ícone. "Feito com…" leva ao GitHub do usuário, e a versão, à página de
+  versões (27/12/2026). → 3.
+- **Uma página mostra, resumido, o que entrou em cada versão** (27/12/2026).
+  → 4.8.
 
 ### 7.2 Máquina
 

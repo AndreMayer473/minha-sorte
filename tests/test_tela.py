@@ -11,6 +11,7 @@ from src.views.textos import MENSAGENS_DE_ERRO
 
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
 HTML = (PUBLIC / "index.html").read_text(encoding="utf-8")
+VERSOES = (PUBLIC / "versoes.html").read_text(encoding="utf-8")
 
 
 def _js(nome: str) -> str:
@@ -111,10 +112,33 @@ def test_faq_vem_depois_do_historico_e_repete_os_numeros_do_servidor():
 
 
 def test_pagina_nao_revela_o_limite_de_tentativas():
-    # CONTEXTO_DESIGN.md, 7.4.
-    assert "limite de tentativas" not in HTML.lower()
-    assert not re.search(rf"\b{LIMITE_IP}\b", HTML)
-    assert "robô" not in HTML
+    # CONTEXTO_DESIGN.md, 7.4. Vale também para a página de versões.
+    for pagina in (HTML, VERSOES):
+        assert "limite de tentativas" not in pagina.lower()
+        assert not re.search(rf"\b{LIMITE_IP}\b", pagina)
+        assert "robô" not in pagina
+    assert "captcha" not in VERSOES.lower()
+
+
+def test_rodape_mostra_a_versao_mais_nova_nas_duas_paginas():
+    # CONTEXTO_DESIGN.md, 7.1. O número é fixo no HTML: esqueceu um lugar, este teste avisa.
+    versoes = [
+        (int(maior), int(menor))
+        for maior, menor in re.findall(r"<h2[^>]*>Versão (\d+)\.(\d+)</h2>", VERSOES)
+    ]
+    assert versoes and versoes == sorted(set(versoes), reverse=True)  # da mais nova para a mais antiga
+    for pagina in (HTML, VERSOES):
+        rodape = re.search(r'<footer class="rodape">(.*?)</footer>', pagina, re.S).group(1)
+        texto = re.sub(r"<[^>]*>", "", re.sub(r"<img[^>]*>", "♥", rodape)).strip()
+        assert re.fullmatch(r"Feito com ♥ por André Mayer - Versão: \d+\.\d+", texto)
+        autor = re.search(r'<a [^>]*href="https://github\.com/AndreMayer473"[^>]*>(.*?)</a>', rodape).group(1)
+        assert autor.startswith("Feito com ") and autor.endswith(" por André Mayer")
+        maior, menor = re.search(
+            r'<a [^>]*href="/versoes\.html"[^>]*>Versão: (\d+)\.(\d+)</a>', rodape
+        ).groups()
+        assert (int(maior), int(menor)) == versoes[0]
+        assert 'src="/img/coracao.svg"' in rodape
+    assert (PUBLIC / "img" / "coracao.svg").is_file()
 
 
 def test_pop_up_da_segunda_etapa_nao_gira_a_maquina():

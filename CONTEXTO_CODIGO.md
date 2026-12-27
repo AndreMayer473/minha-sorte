@@ -24,7 +24,7 @@
 | 4 | Topologia dos arquivos |
 | 5 | Interfaces do projeto |
 | 6 | Comportamento de sistemas externos |
-| 7 | Regras de domínio (7.1 termos · 7.2 símbolos · 7.3 categorias · 7.4 probabilidades · 7.5 textos do resultado · 7.6 detalhe por etapa · 7.7 histórico · 7.8 limites · 7.9 apelido · 7.10 dia e meia-noite · 7.11 fora do escopo) |
+| 7 | Regras de domínio (7.1 termos · 7.2 símbolos · 7.3 categorias · 7.4 probabilidades · 7.5 textos do resultado · 7.6 detalhe por etapa · 7.7 histórico · 7.8 limites · 7.9 apelido · 7.10 dia e meia-noite · 7.11 fora do escopo · 7.12 versões) |
 | 8 | Decisões de arquitetura e invariantes |
 | 9 | Armadilhas já descobertas |
 | 10 | Pendências e limitações |
@@ -56,6 +56,8 @@ O que entrega:
 5. Limites de tentativas, captcha e bloqueio por IP (7.8).
 6. Perguntas frequentes, com texto fixo em `public/index.html` (desenho:
    `CONTEXTO_DESIGN.md`, 4.7). Mudou uma regra: confira esse texto.
+7. Rodapé com a versão e página de versões, com texto fixo em
+   `public/versoes.html` (7.12; desenho: `CONTEXTO_DESIGN.md`, 4.8).
 
 Sistemas externos: **Vercel** (hospedagem, plano Hobby), **Upstash Redis**
 (dados, plano gratuito), **Cloudflare Turnstile** (captcha, plano gratuito).
@@ -81,8 +83,9 @@ a regra vigente é a deste arquivo e do de design.
   `minha-sorte.vercel.app` é de terceiros). Repositório público:
   https://github.com/AndreMayer473/minha-sorte. Função e Upstash em São Paulo
   (`gru1`), planos gratuitos.
-- **Captcha (Turnstile) no ar.** A regra do captcha na entrada e a cada 20
-  jogadas (7.8) **ainda não foi publicada**.
+- **Captcha (Turnstile) no ar,** com a regra da entrada e a cada 20 jogadas
+  (7.8), e **som no ar**, publicados em 27/12/2026. Conferido ao vivo: a entrada
+  pede o captcha. Falta confirmar o widget até o fim e ouvir o som num celular.
 - Testado ao vivo em 27/12/2026, só com pedidos recusados: campo extra e texto
   malformado (422), cookie e token de captcha inventados, palavrão, histórico
   com parâmetro ou `Authorization` (400), `/docs` (404) e cabeçalhos do
@@ -94,7 +97,8 @@ a regra vigente é a deste arquivo e do de design.
   imports `src.…`, variáveis `KV_REST_API_*`, script Lua, `MULTI`, contagem por
   navegador, só a 1ª jogada no histórico e cookie HttpOnly/Secure. Jogada em
   0,1 a 0,3 s.
-- Medido em 27/12/2026: 637 testes passando em cerca de 6 s.
+- Medido em 27/12/2026: 638 testes passando em cerca de 6 s.
+- **Versão no ar: 1.2 (7.12),** publicada em 27/12/2026.
 - Medido em 27/12/2026 no Chrome headless, com o captcha local e com as chaves
   de teste do Turnstile (360 e 320 px): entrada, 21ª jogada, widget que falha e
   token recusado, sem repetição. Com as chaves de teste, também o desafio
@@ -172,7 +176,7 @@ por padrão.
 | `tests/test_apelido.py` | Formato do apelido |
 | `tests/test_identificacao.py` | Cookie assinado, prova do captcha e HMAC do IP |
 | `tests/test_filtro_apelido.py` | Filtro de palavrões: nomes que passam, palavrões e disfarces recusados, e toda palavra da lista é recusada |
-| `tests/test_tela.py` | Aviso de privacidade no HTML com o texto literal, antes do jogo; mensagem de apelido inválido igual à do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, contador escondido no início, aviso do histórico só na primeira do dia sem trio, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, captcha da entrada antes da máquina, um SVG por símbolo, botão de som ligado no início, som que não dá pista do resultado, músicas escolhidas pelo usuário, JS sem `innerHTML`, cor hex só no `:root` do CSS |
+| `tests/test_tela.py` | Aviso de privacidade no HTML com o texto literal, antes do jogo; mensagem de apelido inválido igual à do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, contador escondido no início, aviso do histórico só na primeira do dia sem trio, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, captcha da entrada antes da máquina, um SVG por símbolo, botão de som ligado no início, som que não dá pista do resultado, músicas escolhidas pelo usuário, rodapé com a versão mais nova nas duas páginas, versões em ordem, página de versões sem citar captcha nem limite, JS sem `innerHTML`, cor hex só no `:root` do CSS |
 
 ## 4. Topologia dos arquivos
 
@@ -180,7 +184,7 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 
 - **Model** (`src/models/`): as regras do jogo e o acesso aos dados.
 - **View** (`src/views/` no servidor e `public/` no navegador): como a
-  informação é apresentada — os textos e o formato da resposta; a página.
+  informação é apresentada — os textos e o formato da resposta; as páginas.
 - **Controller** (`src/controllers/`): recebe a requisição HTTP, chama os
   models, entrega o resultado à view e responde.
 
@@ -211,9 +215,9 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `src/models/externos/captcha.py` | `CaptchaTurnstile`, `CaptchaLocal` (aceita o token `"local"`), `CaptchaIndisponivel` (falta alguma das chaves: recusa tudo) e `ErroDeCaptcha` | existe |
 | `src/views/textos.py` | `linhas_resultado`, `linhas_passagem`, `linhas_detalhe`, `frase_historico`, `AVISO_LIMITE`, `MENSAGENS_DE_ERRO` | existe |
 | `src/views/respostas.py` | Monta o JSON: `resposta_tentativa`, `resposta_historico`, `resposta_erro`, `item_para_guardar`, `item_do_historico` | existe |
-| `public/index.html`, `public/css/estilo.css` | Página única e estilo; a Vercel serve `public/` direto | existe |
+| `public/index.html`, `public/versoes.html`, `public/css/estilo.css` | Página do jogo, página de versões (sem JS; 7.12) e o estilo das duas; a Vercel serve `public/` direto | existe |
 | `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `som.js` (toca a música do giro, a parada e a comemoração, com Web Audio; guarda a escolha em `ms_som`), `musicas.js` (as notas de cada música, só dados; `GIRO` e `VITORIA` escolhem qual toca), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (jogadas fora do histórico: `registrar` guarda, `atualizar` mostra, `esconder`; `app.js` decide quando mostrar, 7.8), `captcha.js` (carrega o script da Cloudflare só quando o servidor pede, o que acontece já na entrada; mostra e remove o widget), `imagens.js` (cria as imagens e medalhas; usado por `app.js`, `animacao.js` e `historico.js`) | existe |
-| `public/img/` | `simbolos/*.svg` (5), `maquina.svg` (gabinete), `estrela.svg`, `sem-trio.svg`, `som-ligado.svg` e `som-desligado.svg` | existe |
+| `public/img/` | `simbolos/*.svg` (5), `maquina.svg` (gabinete), `estrela.svg`, `sem-trio.svg`, `som-ligado.svg`, `som-desligado.svg` e `coracao.svg` (rodapé) | existe |
 | `ferramentas/servidor_local.py` | Site inteiro no PC (seção 11) | existe |
 | `tests/` | pytest e `conftest.py` (cobertura na seção 3) | existe |
 | `docs/` | Só no PC, fora do Git. Especificação original e guias de método (`AJUSTE_DE_PROJETO.md`, `REFERENCIA_AGENTES_E_SKILLS.md`) | existe |
@@ -635,6 +639,17 @@ IP expiram à meia-noite desse fuso (invariante 16). Onde:
 Login, ranking, apostas, prêmios, anúncios, data de nascimento, categoria
 para dois símbolos iguais, simulação de várias jogadas e estatísticas de
 outros dias. Pedir ao usuário antes de qualquer coisa parecida.
+
+### 7.12 Versões
+
+- Número no formato `maior.menor`.
+- **Versão nova:** item no topo da lista de `public/versoes.html` e o número no
+  rodapé de `public/index.html` e de `public/versoes.html`. Os números são fixos
+  no HTML: `tests/test_tela.py` falha se um dos três ficar diferente.
+- Um resumo de uma frase por versão, só do que o jogador percebe. Não citar
+  captcha nem limite de tentativas (`CONTEXTO_DESIGN.md`, 7.4).
+- Versões: 1.0, lançamento (tudo antes do som); 1.1, som; 1.2, rodapé e página
+  de versões.
 
 ## 8. Decisões de arquitetura e invariantes
 
