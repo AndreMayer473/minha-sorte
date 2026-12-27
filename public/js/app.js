@@ -6,6 +6,7 @@
 
 import { MENSAGEM_SEM_CONEXAO, buscarHistorico, jogar } from "./api.js";
 import { animarJogada, esperar, mostrarRolosParados, puxarAlavanca, soltarConfetes } from "./animacao.js";
+import { criarCaptcha } from "./captcha.js";
 import { criarContador } from "./contador.js";
 import { criarHistorico } from "./historico.js";
 import { MENSAGEM_APELIDO_INVALIDO, validarApelido } from "./identificacao.js";
@@ -13,6 +14,8 @@ import { MENSAGEM_APELIDO_INVALIDO, validarApelido } from "./identificacao.js";
 const PAUSA_ANTES_DO_AVISO_MS = 800; // tempo de ver o trio na máquina
 const INTERVALO_CONTADOR_MS = 10_000;
 const TEXTO_ANTES_DE_JOGAR = "A segunda etapa só acontece se sair um trio na primeira.";
+const MENSAGEM_CAPTCHA_FALHOU =
+  'Não foi possível confirmar que você não é um robô. Clique em "Jogar" para tentar de novo.';
 const TEXTO_RESUMO_ETAPA1 = "Saiu na primeira etapa:";
 
 const $ = (id) => document.getElementById(id);
@@ -58,6 +61,7 @@ const historico = criarHistorico({
   buscar: buscarHistorico,
 });
 
+const captcha = criarCaptcha($("captcha-widget"));
 const contador = criarContador($("contador-rotulo"), $("contador-texto"));
 
 let apelido = null; // definido na identificação
@@ -109,7 +113,7 @@ function irParaJogo() {
 function limparTela() {
   el.erroApelido.hidden = true;
   el.erroGeral.hidden = true;
-  el.captcha.hidden = true;
+  esconderCaptcha();
   el.cartao.hidden = true;
   el.cartao.classList.remove("cartao--sorte");
   el.detalhe.hidden = true;
@@ -128,6 +132,19 @@ function pedirCaptcha(dados) {
   el.captchaMensagem.textContent = dados.mensagem;
   el.captchaConfirmar.hidden = dados.modo_captcha !== "local";
   el.captcha.hidden = false;
+  if (dados.modo_captcha === "turnstile") {
+    captcha.mostrar(dados.chave_site_captcha, { aoConfirmar: tentar, aoFalhar: falharCaptcha });
+  }
+}
+
+function esconderCaptcha() {
+  captcha.remover();
+  el.captcha.hidden = true;
+}
+
+function falharCaptcha() {
+  esconderCaptcha();
+  mostrarErroGeral(MENSAGEM_CAPTCHA_FALHOU);
 }
 
 async function girarPrimeira(dados) {
@@ -229,7 +246,10 @@ async function tentar(tokenCaptcha) {
     } else if (dados.erro === "apelido_invalido") {
       irParaIdentificacao(dados.mensagem);
     } else if (dados.erro === "captcha_necessario") {
-      pedirCaptcha(dados);
+      // Token recusado: não mostra outro widget sozinho. Ele pode aprovar sem
+      // clique, e a tela ficaria repetindo o pedido ao servidor sem parar.
+      if (tokenCaptcha) falharCaptcha();
+      else pedirCaptcha(dados);
     } else {
       mostrarErroGeral(dados.mensagem || MENSAGEM_SEM_CONEXAO);
     }

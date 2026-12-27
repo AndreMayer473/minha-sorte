@@ -15,7 +15,12 @@ from src import config as configuracao
 from src.config import Config
 from src.models.dados.memoria import RepositorioEmMemoria
 from src.models.dados.repositorio import ErroDeDados, Repositorio
-from src.models.externos.captcha import CaptchaIndisponivel, CaptchaLocal, ValidadorCaptcha
+from src.models.externos.captcha import (
+    CaptchaIndisponivel,
+    CaptchaLocal,
+    CaptchaTurnstile,
+    ValidadorCaptcha,
+)
 from src.models.regras import dia
 
 
@@ -48,7 +53,11 @@ def obter_repositorio(config: Config = Depends(obter_config)) -> Repositorio:
 
 
 def obter_captcha(config: Config = Depends(obter_config)) -> ValidadorCaptcha:
-    return CaptchaLocal() if config.captcha_local else CaptchaIndisponivel()
+    if config.captcha_local:
+        return CaptchaLocal()
+    if config.turnstile_chave_site and config.turnstile_chave_secreta:
+        return CaptchaTurnstile(config.turnstile_chave_site, config.turnstile_chave_secreta)
+    return CaptchaIndisponivel()
 
 
 def obter_agora() -> datetime:

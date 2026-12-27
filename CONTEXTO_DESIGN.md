@@ -289,8 +289,12 @@ Textos: seções 7.5 e 7.6 do `CONTEXTO_CODIGO.md`.
 - Apelido inválido (conferido na tela ou recusado pelo servidor): volta ou
   fica no passo 1, com a mensagem de erro abaixo do campo, que recebe o foco.
 - Captcha: aparece entre a barra "Jogando como" e a máquina, só quando o
-  servidor pedir, com a mensagem em estilo de aviso. Hoje só há o modo local: botão secundário
-  "Confirmar (modo local)". O Turnstile entra na fase 5, no mesmo lugar.
+  servidor pedir, com a mensagem em estilo de aviso.
+  - Modo turnstile: o widget da Cloudflare aparece sob a mensagem, em
+    português, tema claro, largura total (compacto abaixo de 300 px).
+    Confirmado, a jogada segue sozinha. Se falhar, o widget some e aparece como
+    erro geral: `Não foi possível confirmar que você não é um robô. Clique em "Jogar" para tentar de novo.`
+  - Modo local, só no PC: botão secundário "Confirmar (modo local)".
 - Bloqueio por IP e falha do servidor: mensagem de erro no lugar do cartão de
   resultado, sem rolos girando.
 - Sem conexão: `Não foi possível falar com o servidor.` (`public/js/api.js`).

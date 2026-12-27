@@ -1,5 +1,7 @@
 # Dependências de produção: a Vercel instala só este arquivo.
 fastapi==0.168.5
 upstash-redis==1.10.0
+# Consulta ao Turnstile (o upstash-redis já depende dele).
+httpx==0.29.0
 # Base de fusos horários: o Windows não traz; garante America/Sao_Paulo.
 tzdata==2026.6

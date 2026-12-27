@@ -8,7 +8,7 @@ Lua. O Redis executa um script inteiro sem intercalar outro comando, então
 dois cliques simultâneos não leem a mesma contagem. O histórico usa MULTI
 (transação: os comandos rodam juntos).
 
-Ainda não testado ao vivo (ver CONTEXTO_CODIGO.md, seção 10).
+O que já foi testado ao vivo: CONTEXTO_CODIGO.md, seções 2 e 10.
 """
 
 import json

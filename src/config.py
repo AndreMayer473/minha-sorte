@@ -19,6 +19,8 @@ class Config:
     redis_token: str | None
     chave_cookie: bytes | None
     chave_ip: bytes | None
+    turnstile_chave_site: str | None = None  # pública: vai para a tela
+    turnstile_chave_secreta: str | None = None
 
     def exigir_chaves(self) -> tuple[bytes, bytes]:
         if not self.chave_cookie or not self.chave_ip:
@@ -48,4 +50,6 @@ def carregar() -> Config:
         redis_token=_texto("UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_TOKEN"),
         chave_cookie=_bytes("CHAVE_COOKIE"),
         chave_ip=_bytes("CHAVE_HMAC_IP"),
+        turnstile_chave_site=_texto("TURNSTILE_CHAVE_SITE"),
+        turnstile_chave_secreta=_texto("TURNSTILE_CHAVE_SECRETA"),
     )

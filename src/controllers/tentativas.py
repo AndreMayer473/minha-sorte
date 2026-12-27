@@ -63,6 +63,13 @@ def _json(status: int, corpo: dict, cookie_novo: str | None = None) -> JSONRespo
     return resposta
 
 
+def _pedir_captcha(captcha: ValidadorCaptcha, cookie_novo: str | None) -> JSONResponse:
+    corpo = respostas.resposta_erro(
+        "captcha_necessario", modo_captcha=captcha.modo, chave_site_captcha=captcha.chave_site
+    )
+    return _json(403, corpo, cookie_novo)
+
+
 @router.post("/api/tentativas")
 def criar_tentativa(
     pedido: PedidoTentativa,
@@ -93,22 +100,20 @@ def criar_tentativa(
 
     hoje = dia.dia_de(agora)
     expira_em = dia.proxima_meia_noite(agora)
-    ip_real = _ip_do_cliente(request)
-    ip = identificacao.hash_do_ip(ip_real, hoje, chave_ip)  # o IP em texto não sai daqui
+    # O IP em texto não sai desta linha: daqui em diante só existe o HMAC.
+    ip = identificacao.hash_do_ip(_ip_do_cliente(request), hoje, chave_ip)
 
     captcha_ok = False
     if pedido.token_captcha:
-        captcha_ok = captcha.validar(pedido.token_captcha, ip_real)
+        captcha_ok = captcha.validar(pedido.token_captcha)
         if not captcha_ok:
-            corpo = respostas.resposta_erro("captcha_necessario", modo_captcha=captcha.modo)
-            return _json(403, corpo, cookie_novo)
+            return _pedir_captcha(captcha, cookie_novo)
 
     reserva = repositorio.reservar_tentativa(hoje, navegador, ip, captcha_ok, expira_em)
     if reserva.situacao is Situacao.BLOQUEADA:
         return _json(429, respostas.resposta_erro("limite_diario"), cookie_novo)
     if reserva.situacao is Situacao.EXIGE_CAPTCHA:
-        corpo = respostas.resposta_erro("captcha_necessario", modo_captcha=captcha.modo)
-        return _json(403, corpo, cookie_novo)
+        return _pedir_captcha(captcha, cookie_novo)
 
     tentativa = sortear_tentativa()
 

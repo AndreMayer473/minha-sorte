@@ -128,6 +128,7 @@ def test_tentativas_10_11_e_21_e_o_captcha(cliente):
             "erro": "captcha_necessario",
             "mensagem": MENSAGENS_DE_ERRO["captcha_necessario"],
             "modo_captcha": "local",
+            "chave_site_captcha": None,
         }
 
     assert jogar(cliente, token_captcha="token-errado").status_code == 403

@@ -79,10 +79,22 @@ a regra vigente é a deste arquivo e do de design.
   aguardando validação do usuário. Foram feitas juntas por decisão dele
   (26/12/2026): quer o programa pronto para testar; segurança, IP etc. ficam
   para quando subir na Vercel.
-- Ficaram para a publicação: Turnstile real, filtro de palavrões, teste ao
-  vivo do Upstash e da Vercel (imports, IP) e revisão de segurança.
-- **Nada foi testado ao vivo no Upstash nem na Vercel.**
-- Medido em 27/12/2026: 171 testes passando em cerca de 3 s.
+- **No ar para teste** em https://minha-sorte-seven.vercel.app (o endereço
+  `minha-sorte.vercel.app` é de terceiros). Repositório público:
+  https://github.com/AndreMayer473/minha-sorte. Função e Upstash em São Paulo
+  (`gru1`), planos gratuitos.
+- O código do Turnstile está pronto e testado com as chaves de teste. Faltam
+  antes de divulgar: criar o widget na Cloudflare e cadastrar as duas chaves na
+  Vercel (até lá a 11ª tentativa não passa em produção), filtro de palavrões e
+  revisão de segurança.
+- Testado ao vivo em 27/12/2026, com 3 jogadas: `public/index.html` em `/`,
+  imports `src.…`, variáveis `KV_REST_API_*`, script Lua, `MULTI`, contagem por
+  navegador, só a 1ª jogada no histórico e cookie HttpOnly/Secure. Jogada em
+  0,1 a 0,3 s.
+- Medido em 27/12/2026: 182 testes passando em cerca de 3 s.
+- Medido em 27/12/2026 no Chrome headless, com as chaves de teste do
+  Turnstile: aprovação (360 e 320 px), falha do widget, recusa pelo servidor
+  (sem repetição infinita) e desafio interativo.
 - Medido em 26/12/2026 no Chrome headless: tela percorrida em 360, 320 e
   1200 px de largura, sem rolagem horizontal.
 - Medido em 26/12/2026 no servidor local, com curl: páginas 200, tentativa
@@ -116,6 +128,12 @@ desenvolvimento, e monta `public/` (só ali; ver seção 11).
 | `CHAVE_HMAC_IP` | Gera o HMAC do IP |
 | `MINHA_SORTE_DADOS=memoria` | Só no PC: dados em memória, sem Redis |
 | `MINHA_SORTE_CAPTCHA=local` | Só no PC: captcha local |
+| `TURNSTILE_CHAVE_SITE` | Chave do widget do Turnstile; pública, vai para a tela |
+| `TURNSTILE_CHAVE_SECRETA` | Valida o token no Turnstile; só no servidor |
+
+Para ver o widget no PC, defina `$env:MINHA_SORTE_CAPTCHA = "turnstile"` antes
+de rodar o `servidor_local.py`, que já traz as chaves de teste públicas da
+Cloudflare.
 
 Modelo sem valores: `.env.example`. Leitura: `src/config.py`.
 
@@ -139,6 +157,7 @@ por padrão.
 | `tests/test_regras.py` | Testes obrigatórios 1, 2 e 3: todas as tentativas possíveis e contagens; percentuais e aproximações exibidos batem com as frações; sorteio só com símbolos da etapa, uma chamada de `secrets.choice` por rolo; tentativa impossível recusada. Também a invariante 15 (imports analisados com `ast`) |
 | `tests/test_textos.py` | Teste obrigatório 4: textos literais de resultado, detalhe, histórico, plurais e avisos; regras gerais dos textos em todas as tentativas possíveis |
 | `tests/test_api.py` | Testes obrigatórios 5 a 9 (campo extra, limites e captcha, simultaneidade, meia-noite, apelido), cookie, histórico, falha do Redis e sorteio só depois dos limites |
+| `tests/test_captcha.py` | Validação do Turnstile sem rede, escolha do validador e fluxo do captcha na API |
 | `tests/test_regras_fase3.py` | Limites, dia, apelido e identificação (cookie e HMAC do IP) |
 | `tests/test_tela.py` | Aviso de privacidade e mensagem de apelido inválido iguais aos do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, um SVG por símbolo, JS sem `innerHTML`, cor hex só no `:root` do CSS |
 
@@ -170,12 +189,12 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `src/models/regras/probabilidades.py` | `CHANCES` (por `Resultado`: chance total e de cada etapa) | existe |
 | `src/models/dados/repositorio.py` | Contrato: `Protocol Repositorio`, `Reserva`, `ErroDeDados`, chaves `ms:<data>:navegador:<código>`, `ms:<data>:ip:<hmac>`, `ms:<data>:historico` | existe |
 | `src/models/dados/memoria.py` | `RepositorioEmMemoria` (testes e PC) | existe |
-| `src/models/dados/upstash.py` | `RepositorioUpstash`: script Lua de reserva e `MULTI` no histórico | existe, não testado ao vivo |
-| `src/models/externos/captcha.py` | `CaptchaLocal` (aceita o token `"local"`) e `CaptchaIndisponivel` (padrão: recusa tudo até a fase 5) | existe; Turnstile na fase 5 |
+| `src/models/dados/upstash.py` | `RepositorioUpstash`: script Lua de reserva e `MULTI` no histórico | existe |
+| `src/models/externos/captcha.py` | `CaptchaTurnstile`, `CaptchaLocal` (aceita o token `"local"`), `CaptchaIndisponivel` (falta alguma das chaves: recusa tudo) e `ErroDeCaptcha` | existe |
 | `src/views/textos.py` | `linhas_resultado`, `linhas_passagem`, `linhas_detalhe`, `frase_historico`, `AVISO_PRIVACIDADE`, `AVISO_LIMITE`, `MENSAGENS_DE_ERRO` | existe |
 | `src/views/respostas.py` | Monta o JSON: `resposta_tentativa`, `resposta_historico`, `resposta_erro`, `item_para_guardar`, `item_do_historico` | existe |
 | `public/index.html`, `public/css/estilo.css` | Página única e estilo; a Vercel serve `public/` direto | existe |
-| `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (tentativas de hoje e jogadas extras, 7.8) | existe |
+| `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (tentativas de hoje e jogadas extras, 7.8), `captcha.js` (carrega o script da Cloudflare só quando o servidor pede; mostra e remove o widget) | existe |
 | `public/img/` | `simbolos/*.svg` (5), `maquina.svg` (gabinete), `estrela.svg` e `sem-trio.svg` | existe |
 | `ferramentas/servidor_local.py` | Site inteiro no PC (seção 11) | existe |
 | `tests/` | pytest e `conftest.py` (cobertura na seção 3) | existe |
@@ -236,10 +255,12 @@ Skills: nenhuma (o projeto não faz chamada de IA).
 |---|---|---|
 | 400 | `apelido_invalido` | `Use de 2 a 20 caracteres: letras, números, espaço, ponto, hífen ou sublinhado.` |
 | 400 | `cookie_invalido` (apaga o cookie) | `Não foi possível reconhecer este navegador. Recarregue a página.` |
-| 403 | `captcha_necessario` (+ `modo_captcha`: `"local"` ou null) | `Confirme que você não é um robô para continuar.` |
+| 403 | `captcha_necessario` (+ `modo_captcha`: `"local"`, `"turnstile"` ou null; + `chave_site_captcha`: só no modo `"turnstile"`, senão null) | `Confirme que você não é um robô para continuar.` |
 | 429 | `limite_diario` | `O limite de tentativas de hoje foi atingido. O jogo libera de novo à meia-noite (horário de Brasília).` |
 | 503 | `indisponivel` | `O jogo está indisponível no momento.` |
 
+- O 503 `indisponivel` cobre também a falha na consulta à Cloudflare: não
+  sorteia nem conta.
 - A mensagem de `indisponivel` não afirma que nada foi registrado: se a
   gravação no histórico falha depois do sorteio, a resposta é esse 503, com o
   cookie novo e sem o resultado, e a tentativa fica contada (invariante 14).
@@ -270,7 +291,7 @@ vivo):
   não sobrescreve.
 - Plano Hobby: duração máxima 300 s, 2 GB de memória, corpo de 4,5 MB.
 
-**Upstash Redis** — lido na documentação em 26/12/2026 (não testado ao vivo):
+**Upstash Redis** — lido na documentação em 26/12/2026 (testado ao vivo: seção 2):
 
 - Biblioteca `upstash-redis` 1.10.0: fala por HTTP, recomendada para
   serverless; o cliente é criado fora do handler e reaproveitado.
@@ -281,8 +302,23 @@ vivo):
   `lrange`, `expireat`; exceção `UpstashError`.
 - Plano gratuito: 500 mil comandos por mês, 250 MB, sem cartão.
 
-**Cloudflare Turnstile**: ainda não consultado. Ler a documentação oficial
-atual antes de integrar (fase 5).
+**Cloudflare Turnstile** — lido na documentação oficial em 27/12/2026:
+
+- Validação: `POST https://challenges.cloudflare.com/turnstile/v0/siteverify`
+  com `secret` e `response`; `remoteip` e `idempotency_key` são opcionais. O IP
+  não é enviado (invariante 9). A resposta traz `success` e `error-codes`.
+- Token de uso único, válido por 5 minutos, com até 2048 caracteres.
+- `invalid-input-response`, `missing-input-response` e `timeout-or-duplicate`
+  significam token ruim (403). Qualquer outro código é problema do site: 503 e
+  log sem o token.
+- O `api.js` tem de vir do endereço exato da Cloudflare.
+- O tamanho `flexible` exige 300 px; abaixo disso, usar `compact`.
+- As chaves de teste funcionam em qualquer endereço, inclusive `127.0.0.1`; a
+  resposta delas não traz `action`.
+- Plano gratuito: 20 widgets, 10 hostnames por widget, sem curinga, desafios
+  ilimitados; não exige domínio na Cloudflare.
+- A documentação não diz se um hostname `*.vercel.app` é aceito: confirmar ao
+  cadastrar. O servidor não confere o hostname: a restrição é a do painel.
 
 ## 7. Regras de domínio
 
@@ -519,13 +555,14 @@ invariantes 1 a 6 são os princípios invioláveis do usuário.
     HttpOnly, Secure e SameSite. Cookie alterado é recusado. Onde:
     `identificacao.py` e `src/controllers/tentativas.py`.
 11. **Token do captcha validado no servidor.** Onde:
-    `src/models/externos/captcha.py`.
+    `src/models/externos/captcha.py`; teste: `tests/test_captcha.py`.
 12. **Apelido sempre exibido como texto** (`textContent`), nunca como HTML.
     Teste: `tests/test_tela.py` proíbe `innerHTML` e semelhantes no JS.
 13. **Segredos só em variáveis de ambiente.** O `.env` não vai para o Git;
     nenhum valor de segredo em código ou documentação.
 14. **Redis falhou → mensagem amigável e não sorteia.** Onde: `src/main.py`
-    trata `ErroDeDados` e `ErroDeConfiguracao` com 503. Se a falha é ao gravar
+    trata `ErroDeDados`, `ErroDeConfiguracao` e `ErroDeCaptcha` (falha na
+    consulta à Cloudflare) com 503. Se a falha é ao gravar
     o histórico, já depois do sorteio, `src/controllers/tentativas.py`
     responde 503 `indisponivel`, devolve o cookie novo e não mostra o
     resultado; a tentativa fica contada. Teste:
@@ -587,6 +624,10 @@ invariantes 1 a 6 são os princípios invioláveis do usuário.
 
 **Bibliotecas e testes**
 
+- **O widget do Turnstile pode aprovar sem clique.** Se a tela mostrasse outro
+  widget logo após um token recusado, repetiria o pedido sem parar. Por isso
+  mostra o erro e espera um novo clique em "Jogar" (`falharCaptcha` em
+  `public/js/app.js`).
 - **`hmac.compare_digest` com `str` não ASCII dá `TypeError`** (um cookie
   adulterado virava erro 500). `identificacao.verificar` compara em bytes.
 - **O `upstash-redis` reenvia a requisição sozinho**, o que contaria a
@@ -611,15 +652,12 @@ usuário):
 
 **A confirmar:**
 
-- Como a Vercel resolve os imports quando a entrada é `src/main.py` (`src.x`
-  ou `x`). O código usa o absoluto `src.…` (relativo dentro das pastas).
-  Conferir no preview.
-- Testar ao vivo no Upstash o script Lua e o `MULTI`. O agente investigador
-  será criado quando houver conta no Upstash.
+- Testar ao vivo no Upstash os limites por IP, o captcha, cliques simultâneos
+  e a expiração à meia-noite.
 - Confirmar na Vercel o IP pelo cabeçalho. Fora dela o código cai no
   `x-forwarded-for`, que pode ser forjado.
-- Turnstile real (fase 5): sem ele, a 11ª tentativa fica impossível em
-  produção. Nome da variável ainda a confirmar na documentação.
+- Turnstile: criar o widget na Cloudflare, cadastrar as chaves na Vercel e
+  testar ao vivo. Sem isso, a 11ª tentativa fica impossível em produção.
 - Filtro de palavrões: lista própria em português ou biblioteca. Decidir com o
   usuário na fase 5.
 - `/docs` do FastAPI está exposto. Decidir na publicação.
