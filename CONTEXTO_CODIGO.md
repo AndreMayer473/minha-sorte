@@ -86,7 +86,7 @@ a regra vigente é a deste arquivo e do de design.
   malformado (422), cookie e token de captcha inventados, palavrão, histórico
   com parâmetro ou `Authorization` (400), `/docs` (404) e cabeçalhos do
   `vercel.json`.
-- **Filtro de palavrões no ar (7.9)**, testado ao vivo em 27/12/2026.
+- **Filtro de palavrões no ar (7.9)**; versão reforçada publicada em 27/12/2026.
 - Testado ao vivo em 27/12/2026: chaves da Vercel aceitas, token falso recusado
   (403), captcha pedido também pela contagem do IP (na 8ª jogada de um
   navegador novo) e, conferido pelo usuário, a cada 10 jogadas.
@@ -190,7 +190,7 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `src/models/regras/dia.py` | `agora()`, `dia_de`, `proxima_meia_noite` (America/Sao_Paulo) | existe |
 | `src/models/regras/apelido.py` | `normalizar`, `validar` (só o formato) | existe |
 | `src/models/regras/filtro_apelido.py` | `e_ofensivo(apelido)`: filtro de palavrões (7.9) | existe |
-| `src/models/regras/palavras_bloqueadas.py` | A lista do filtro: `TRECHOS`, `PALAVRAS`, `SOZINHAS` | existe |
+| `src/models/regras/palavras_bloqueadas.py` | A lista do filtro: `TRECHOS`, `PALAVRAS`, `SOZINHAS`, `SO_COM_NUMERO` | existe |
 | `src/models/regras/identificacao.py` | Cookie assinado com HMAC (`assinar`, `verificar`) e `hash_do_ip` (IP com a data) | existe |
 | `src/models/regras/simbolos.py` | Identificadores dos símbolos, `SIMBOLOS_POR_ETAPA`, `NOMES` (rótulo na máquina, com acento e maiúscula), `PLURAIS`, tipo `Jogada`, `trio(jogada)` e dataclass `Tentativa` (imutável; `etapa2` é None sem trio na primeira; recusa símbolo fora da etapa, número errado de rolos e segunda etapa sem trio na primeira) | existe |
 | `src/models/regras/sorteio.py` | `sortear_jogada(etapa)`, `sortear_tentativa()` | existe |
@@ -544,19 +544,38 @@ Frases (`{apelido}` e plurais da 7.2; onde: `frase_historico` em
   ("idiota", "burro") passa. Outros alfabetos continuam aceitos.
   Onde: `filtro_apelido.py` e `palavras_bloqueadas.py`.
   - Roda só no servidor; a recusa (`apelido_bloqueado`) não conta tentativa.
-  - Três grupos: `TRECHOS` (em qualquer lugar da palavra), `PALAVRAS` (palavra
-    inteira) e `SOZINHAS` (só o apelido inteiro: "Pica" não, "Pica-Pau" sim).
+  - Quatro grupos: `TRECHOS` (em qualquer lugar da palavra), `PALAVRAS`
+    (palavra inteira), `SOZINHAS` (só o apelido inteiro: "Rola" não, "Rola
+    Bola" sim; acompanhada, só recusa se tiver número no lugar de letra: "Ana
+    r0la") e `SO_COM_NUMERO` (passa escrita normalmente, "João Pinto", mas não
+    com número no lugar de letra, "p1nto").
+  - "Pica" é recusada também acompanhada ("Ana pic4"), por pedido do usuário de
+    apertar o filtro (27/12/2026). Exceções em `_INOCENTES`: Pica-Pau,
+    Pica-Flor, Pica-Peixe e Kona.
   - "Meu", "meus", "minha" ou "minhas" seguido de qualquer palavra é recusado,
     mesmo sem ofensa ("Meu amor", "Minha Sorte"): pedido do usuário
     (27/12/2026). Colado, vale para "minha..."; "meu..." só nas formas da lista,
     porque "Meury" e "Meurer" são nomes. Onde: `_tem_posse`.
   - Cobre acento, maiúscula, número no lugar de letra, letra repetida, letras
-    separadas e enfeite nas pontas ("xxputaxx", "puta123").
+    separadas, enfeite nas pontas ("xxputaxx", "puta123"), troca por som em
+    palavras de 4 letras ou mais (c/k/q, u/v, i/y, f/ph, s/z, qu/k, x/ch:
+    "pika", "phoda", "pvta"; o "z" da lista não aceita "s", porque "Nasi" é
+    sobrenome) e letras iguais na tela de outros alfabetos ("ᴘɪᴄᴀ", "𝐏𝐈𝐂𝐀").
+  - Armadilhas: "1" no fim não vale por "l" ("Ana1" não é "anal") e "10" é
+    número ("Cara10" não é "caraio"). Letra solta no fim só se junta se for
+    vogal minúscula a/e/o ou 4/3/0 ("pic a", "pic 4"); "Wan K.", "ana l" e
+    "Shi 7" passam. O texto é lido cortado nas maiúsculas ("AnaPuta") e sem
+    cortar ("picA"); os `TRECHOS` no meio da palavra só são procurados no
+    cortado, porque "LiviaDaoud" emenda "viadao".
   - Na dúvida, não recusar nome real. Palavra nova: conferir se não é nome ou
     parte de nome ("Porras", "Maricá", "Fodé" e "Kike" passam de propósito) e
     pôr o caso em `tests/test_filtro_apelido.py`.
-  - Medido em 27/12/2026: 0 recusas nos 20 mil nomes mais comuns do IBGE e 16
-    em 87.811 sobrenomes do mundo, todos iguais a um palavrão ("Fuck", "Pica").
+  - Medido em 27/12/2026: 0 recusas nos nomes mais comuns do IBGE (cerca de 19
+    mil), inclusive com número ou inicial depois, e 15 em 86.008 sobrenomes do
+    mundo, todos iguais a um palavrão ("Fuck", "Pica").
+  - Limitações aceitas: passam "PIC A" (vogal maiúscula solta parece inicial) e
+    trocas raras; são recusados por engano casos raros como "Korn4" e
+    "Zapata0".
   - Bibliotecas prontas foram testadas e descartadas (wiqaya, glin-profanity,
     ValX, badwords-py): recusam "João Pinto" e "Aranha" ou deixam passar
     ofensas comuns em português.
