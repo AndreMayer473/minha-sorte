@@ -39,8 +39,8 @@ Valem para toda tela. Não renumere: são citados ("princípio 6").
    computador é a mesma coluna, centralizada. A maior parte do acesso será
    pelo celular (7.1).
 2. **Simples e calmo, sem cara de jogo viciante.** A máquina tem aparência de
-   caça-níquel (7.1), mas sem luzes piscando, sem
-   som, sem contagem regressiva, sem chamada para jogar de novo. Depois do
+   caça-níquel (7.1), mas sem luzes piscando, sem contagem regressiva, sem
+   chamada para jogar de novo. O som não dá pista do resultado (4.2). Depois do
    resultado, o botão volta a dizer só "Jogar" (nunca "Jogar de novo" ou
    "Tente outra vez"). Textos: invariante 5 do `CONTEXTO_CODIGO.md`.
 3. **Cor nunca é o único canal de informação.** A categoria sempre aparece
@@ -57,8 +57,8 @@ Valem para toda tela. Não renumere: são citados ("princípio 6").
 8. **Animação separada da lógica.** Um módulo JS só anima o que recebe; a
    lógica da tela (pedir, aguardar, mostrar) fica em outro. O sorteio é do
    servidor (invariante 4 do código).
-9. **Sem emojis, som ou identidade visual definitiva sem consultar o
-   usuário.**
+9. **Sem emojis, som novo ou identidade visual definitiva sem consultar o
+   usuário.** O som que existe está na 4.2.
 10. **Símbolos em SVG de estilo plano, com duas tonalidades** (`viewBox` de
     96), um arquivo por símbolo (`public/img/simbolos/<nome>.svg`), para trocar
     sem mexer no código.
@@ -166,6 +166,7 @@ completam os ícones. O gabinete é `public/img/maquina.svg`. Favicon:
 | **Botão primário** (`.botao-primario`: "Continuar" e "Jogar") | "Continuar": altura mínima 48 px, fundo primário, texto branco. "Jogar": vermelho em degradê com base escura, 3,5rem de altura, fonte de resultado, largura da máquina. Desativado (cores de desativado e `disabled`) do clique até o fim da animação |
 | **Foco** | Contorno azul de 3 px mais um anel claro em volta, para aparecer no fundo escuro |
 | **Botão de texto** ("Trocar") | Texto na cor primária, sublinhado, sem fundo nem borda, altura mínima 48 px. Desativado durante a jogada: texto suave, sem sublinhado |
+| **Botão de som** (`.botao-som`) | Só o desenho, 48 × 48 px, sem fundo nem borda, à esquerda de "Trocar". Ligado: alto-falante com ondas, na cor primária (`img/som-ligado.svg`); desligado: com um X, no texto suave (`img/som-desligado.svg`). Nome "Som" e `aria-pressed` para leitor de tela. Funciona também durante a jogada |
 | **Cartão** | Fundo superfície, borda decorativa, raio do rolo, `--sombra-cartao`: identificação, barra "Jogando como", resultado e histórico |
 | **Cartão de identificação** | Campo de apelido, mensagem de erro, aviso de privacidade e "Continuar" |
 | **Contador** | Sobre a página, em texto claro: rótulo "Jogadas fora do histórico" e a quantidade em fonte de resultado. Escondido até a primeira tentativa do dia terminar (4.2) |
@@ -196,8 +197,8 @@ aparece sozinha, e o foco vai para "Jogar".
 
 **Passo 2, jogo,** de cima para baixo:
 
-1. Barra "Jogando como X", com o botão de texto "Trocar" (volta ao passo 1;
-   desativado durante a jogada).
+1. Barra "Jogando como X", com o botão de som (4.2) e o botão de texto
+   "Trocar" (volta ao passo 1; desativado durante a jogada).
 2. Captcha no jogo, só quando o servidor pede (4.5).
 3. Máquina: gabinete com os 3 rolos, as placas na base e a alavanca à
    direita; a estrela, só na raríssima, sobreposta ao topo.
@@ -255,6 +256,19 @@ visíveis nos dois passos.
   na janela na parada. Não voltar a girar só com os símbolos sorteados:
   entregava o trio antes da parada.
 - O nome aparece na placa quando o rolo para; durante o giro ela fica vazia.
+- **Som,** gerado pelo navegador, sem arquivo de áudio. As músicas estão em
+  `public/js/musicas.js`; `GIRO` e `VITORIA`, no topo, escolhem qual toca:
+  - Giro `classico`: caixinha alegre, melodia e baixo. Guardada, sem uso:
+    `arcade`, de 8 bits, com arpejo e bateria.
+  - O giro toca igual em toda jogada e nas duas etapas, cortado na última
+    parada, com o mesmo efeito na parada de cada rolo. Não fazer nada disso
+    mudar conforme o que saiu: criaria expectativa.
+  - Vitória `fanfarra`: só com trio, depois da última parada. Curta (1,3 s) na
+    primeira etapa; longa (3,1 s) na segunda. `classica`: a anterior, guardada.
+    Sem trio, silêncio: nada de som de derrota.
+  - Uma música por vez: um novo giro corta a comemoração.
+  - Ligado de início; o botão da barra desliga e liga na hora, e o navegador
+    lembra a escolha. Com movimento reduzido, o som continua.
 - Onde: `public/js/animacao.js`; a pausa antes dos dois pop-ups, em `public/js/app.js`.
 
 ### 4.3 Resultado e efeitos
@@ -263,12 +277,12 @@ Textos: seções 7.5 e 7.6 do `CONTEXTO_CODIGO.md`.
 
 | Categoria | Efeito |
 |---|---|
-| Sorte raríssima | Janelas douradas (`--cor-ouro-janela`) com contorno claro, estrela em SVG sobre o topo da máquina e confetes. **Exclusivo dela** (o gabinete é dourado sempre) |
-| Muita sorte | Só confetes |
+| Sorte raríssima | Janelas douradas (`--cor-ouro-janela`) com contorno claro, estrela em SVG sobre o topo da máquina e confetes. **Exclusivo dela** (o gabinete é dourado sempre). Comemoração sonora longa (4.2) |
+| Muita sorte | Confetes e comemoração sonora longa |
 | Com sorte | Cartão de resultado com fundo de sorte e borda primária |
 | Sem sorte | Nenhum efeito |
 
-- "Muita sorte" não destaca o cartão: só confetes.
+- "Muita sorte" não destaca o cartão.
 - Confetes: feitos à mão, sem biblioteca; 60, em 4 cores (seção 2), caem uma
   vez só (queda de 2,5 s) e somem em 3,5 s. Com movimento reduzido, não
   aparecem; a estrela fica parada.
@@ -360,10 +374,10 @@ ajustado pelo usuário sem conflito.
   vizinhos aparecendo em cima e embaixo, base e alavanca de bola vermelha).
   Substitui, só na aparência, o antigo "visual simplista"; não voltar à
   interface lisa (26/12/2026). → 3, 4.2.
-- **Sem cara de jogo viciante:** sem som, sem luz piscando e sem convite para
-  jogar de novo (26/12/2026). → 1.
+- **Sem cara de jogo viciante:** sem luz piscando e sem convite para jogar de
+  novo (26/12/2026). → 1.
 - **Interface limpa e responsiva**, com símbolos em SVG fáceis de trocar; sem
-  emojis, som ou identidade visual definitiva sem consulta (26/12/2026). → 1.
+  emojis, som novo ou identidade visual definitiva sem consulta (26/12/2026). → 1.
 - **Todo texto de chance diz de que é a chance, e ela é a de ganhar**, mesmo
   para quem perdeu; não voltar à chance de não formar trio (26/12/2026). → 4.3.
 - **O guaraná não tem a semente que parecia um olho**; não voltar a ela
@@ -416,6 +430,13 @@ ajustado pelo usuário sem conflito.
   (27/12/2026). → 3, 4.2.
 - **Sem espaço vazio abaixo de "Jogadas fora do histórico"**, nem com o resultado
   na tela nem durante o giro; não voltar a reservar altura ali (27/12/2026). → 4.2.
+- **Música de caça-níquel no giro e comemoração quando sai trio**, ligadas de
+  início, com um botão que desliga e lembra a escolha; não voltar ao jogo sem
+  som (27/12/2026). → 4.2, 3.
+- **O giro toca a primeira música** (`classico`), escolhida depois de comparar
+  com uma mais arcade (27/12/2026). → 4.2.
+- **Quem forma trio ouve um som de vitória de verdade,** uma fanfarra
+  (27/12/2026). → 4.2.
 
 ### 7.3 Histórico
 

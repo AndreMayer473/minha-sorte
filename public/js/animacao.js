@@ -62,8 +62,8 @@ export function mostrarRolosParados(rolos) {
 
 // Gira os 3 rolos e para um de cada vez, da esquerda para a direita.
 // Durante o giro passam TODOS os símbolos da etapa (`simbolosDaEtapa`): o
-// resultado só entra na janela no fim.
-export function animarJogada(rolos, jogada, simbolosDaEtapa) {
+// resultado só entra na janela no fim. `aoParar` é chamada na parada de cada rolo.
+export function animarJogada(rolos, jogada, simbolosDaEtapa, aoParar) {
   const reduzido = movimentoReduzido();
   const paradas = reduzido ? PARADAS_REDUZIDO_MS : PARADAS_MS;
   const ids = simbolosDaEtapa.map((s) => s.id);
@@ -94,6 +94,7 @@ export function animarJogada(rolos, jogada, simbolosDaEtapa) {
       setTimeout(() => {
         montarFita(fita, janelas[i]);
         placa.textContent = jogada[i].nome;
+        aoParar();
         if (i === rolos.length - 1) resolver();
       }, paradas[i]);
     });

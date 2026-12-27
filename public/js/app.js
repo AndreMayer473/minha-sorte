@@ -11,6 +11,7 @@ import { criarContador } from "./contador.js";
 import { criarHistorico } from "./historico.js";
 import { MENSAGEM_APELIDO_INVALIDO, validarApelido } from "./identificacao.js";
 import { criarImagemDoSimbolo, criarMedalha } from "./imagens.js";
+import { criarSom } from "./som.js";
 
 const PAUSA_ANTES_DO_AVISO_MS = 800; // tempo de ver o que saiu antes de abrir um pop-up
 const INTERVALO_CONTADOR_MS = 10_000;
@@ -28,6 +29,7 @@ const el = {
   jogo: $("jogo"),
   jogadorNome: $("jogador-nome"),
   trocar: $("trocar"),
+  som: $("som"),
   captcha: $("captcha"),
   captchaMensagem: $("captcha-mensagem"),
   captchaConfirmar: $("captcha-confirmar"),
@@ -67,6 +69,7 @@ const historico = criarHistorico({
 
 const captcha = criarCaptcha($("captcha-widget"));
 const contador = criarContador($("contador"), $("contador-texto"));
+const som = criarSom();
 
 let apelido = null; // definido na identificação
 let jogando = false;
@@ -156,10 +159,21 @@ function falharCaptchaDoJogo() {
   mostrarErroGeral(mensagemCaptchaFalhou("Jogar"));
 }
 
+function mostrarBotaoDeSom() {
+  el.som.setAttribute("aria-pressed", String(som.ligado()));
+}
+
+async function girar(jogada, simbolosDaEtapa) {
+  som.comecarGiro();
+  await animarJogada(el.rolos, jogada, simbolosDaEtapa, som.tocarParada);
+  som.pararGiro();
+}
+
 async function girarPrimeira(dados) {
   mostrarEtapa("");
-  await animarJogada(el.rolos, dados.etapa1, dados.simbolos_da_etapa1);
+  await girar(dados.etapa1, dados.simbolos_da_etapa1);
   if (!dados.etapa2) return; // sem trio na primeira: a tentativa acaba aqui
+  som.tocarVitoria();
   mostrarEtapa(TEXTO_RESUMO_ETAPA1, dados.etapa1);
   await esperar(PAUSA_ANTES_DO_AVISO_MS);
 }
@@ -183,8 +197,10 @@ function mostrarResultado(dados) {
     el.maquina.classList.add("maquina--rarissima");
     el.estrela.hidden = false;
     soltarConfetes(el.confetes);
+    som.tocarVitoria({ longa: true });
   } else if (dados.resultado === "muita_sorte") {
     soltarConfetes(el.confetes);
+    som.tocarVitoria({ longa: true });
   } else if (dados.resultado === "com_sorte") {
     el.cartao.classList.add("cartao--sorte");
   }
@@ -218,9 +234,10 @@ async function jogarSegunda() {
   const dados = pendente;
   pendente = null;
   travar();
+  som.preparar();
   puxarAlavanca(el.alavanca);
   try {
-    await animarJogada(el.rolos, dados.etapa2, dados.simbolos_da_etapa2);
+    await girar(dados.etapa2, dados.simbolos_da_etapa2);
     mostrarResultado(dados);
     contador.atualizar(); // com trio não há aviso: o contador aparece com o resultado
   } finally {
@@ -232,6 +249,7 @@ async function tentar(tokenCaptcha) {
   if (jogando) return;
   travar();
   limparTela();
+  som.preparar();
   puxarAlavanca(el.alavanca);
 
   try {
@@ -319,6 +337,11 @@ el.identificacao.addEventListener("submit", (evento) => {
 
 el.trocar.addEventListener("click", () => irParaIdentificacao());
 
+el.som.addEventListener("click", () => {
+  som.alternar();
+  mostrarBotaoDeSom();
+});
+
 el.jogar.addEventListener("click", () => (pendente ? jogarSegunda() : tentar()));
 
 // O pop-up só avisa. Fechado (botão ou Esc), o foco vai para o "Jogar" da
@@ -347,4 +370,5 @@ setInterval(() => {
   if (!jogando && !pendente && !el.avisoHistorico.open) contador.atualizar();
 }, INTERVALO_CONTADOR_MS);
 
+mostrarBotaoDeSom();
 historico.iniciar();

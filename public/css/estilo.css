@@ -373,6 +373,23 @@ p { margin: 0; }
 
 .botao-texto:disabled { color: var(--cor-texto-suave); text-decoration: none; cursor: not-allowed; }
 
+.botao-som {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--alvo-minimo);
+  height: var(--alvo-minimo);
+  margin-left: auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--raio-botao);
+  cursor: pointer;
+}
+.botao-som img { width: 50%; }
+.botao-som[aria-pressed="true"] .botao-som__desligado,
+.botao-som[aria-pressed="false"] .botao-som__ligado { display: none; }
+
 .botao-secundario {
   min-height: var(--alvo-minimo);
   padding: 0 var(--esp-4);

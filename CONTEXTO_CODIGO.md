@@ -94,7 +94,7 @@ a regra vigente é a deste arquivo e do de design.
   imports `src.…`, variáveis `KV_REST_API_*`, script Lua, `MULTI`, contagem por
   navegador, só a 1ª jogada no histórico e cookie HttpOnly/Secure. Jogada em
   0,1 a 0,3 s.
-- Medido em 27/12/2026: 634 testes passando em cerca de 6 s.
+- Medido em 27/12/2026: 637 testes passando em cerca de 6 s.
 - Medido em 27/12/2026 no Chrome headless, com o captcha local e com as chaves
   de teste do Turnstile (360 e 320 px): entrada, 21ª jogada, widget que falha e
   token recusado, sem repetição. Com as chaves de teste, também o desafio
@@ -172,7 +172,7 @@ por padrão.
 | `tests/test_apelido.py` | Formato do apelido |
 | `tests/test_identificacao.py` | Cookie assinado, prova do captcha e HMAC do IP |
 | `tests/test_filtro_apelido.py` | Filtro de palavrões: nomes que passam, palavrões e disfarces recusados, e toda palavra da lista é recusada |
-| `tests/test_tela.py` | Aviso de privacidade no HTML com o texto literal, antes do jogo; mensagem de apelido inválido igual à do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, contador escondido no início, aviso do histórico só na primeira do dia sem trio, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, captcha da entrada antes da máquina, um SVG por símbolo, JS sem `innerHTML`, cor hex só no `:root` do CSS |
+| `tests/test_tela.py` | Aviso de privacidade no HTML com o texto literal, antes do jogo; mensagem de apelido inválido igual à do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, contador escondido no início, aviso do histórico só na primeira do dia sem trio, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, captcha da entrada antes da máquina, um SVG por símbolo, botão de som ligado no início, som que não dá pista do resultado, músicas escolhidas pelo usuário, JS sem `innerHTML`, cor hex só no `:root` do CSS |
 
 ## 4. Topologia dos arquivos
 
@@ -212,8 +212,8 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `src/views/textos.py` | `linhas_resultado`, `linhas_passagem`, `linhas_detalhe`, `frase_historico`, `AVISO_LIMITE`, `MENSAGENS_DE_ERRO` | existe |
 | `src/views/respostas.py` | Monta o JSON: `resposta_tentativa`, `resposta_historico`, `resposta_erro`, `item_para_guardar`, `item_do_historico` | existe |
 | `public/index.html`, `public/css/estilo.css` | Página única e estilo; a Vercel serve `public/` direto | existe |
-| `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (jogadas fora do histórico: `registrar` guarda, `atualizar` mostra, `esconder`; `app.js` decide quando mostrar, 7.8), `captcha.js` (carrega o script da Cloudflare só quando o servidor pede, o que acontece já na entrada; mostra e remove o widget), `imagens.js` (cria as imagens e medalhas; usado por `app.js`, `animacao.js` e `historico.js`) | existe |
-| `public/img/` | `simbolos/*.svg` (5), `maquina.svg` (gabinete), `estrela.svg` e `sem-trio.svg` | existe |
+| `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `som.js` (toca a música do giro, a parada e a comemoração, com Web Audio; guarda a escolha em `ms_som`), `musicas.js` (as notas de cada música, só dados; `GIRO` e `VITORIA` escolhem qual toca), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (jogadas fora do histórico: `registrar` guarda, `atualizar` mostra, `esconder`; `app.js` decide quando mostrar, 7.8), `captcha.js` (carrega o script da Cloudflare só quando o servidor pede, o que acontece já na entrada; mostra e remove o widget), `imagens.js` (cria as imagens e medalhas; usado por `app.js`, `animacao.js` e `historico.js`) | existe |
+| `public/img/` | `simbolos/*.svg` (5), `maquina.svg` (gabinete), `estrela.svg`, `sem-trio.svg`, `som-ligado.svg` e `som-desligado.svg` | existe |
 | `ferramentas/servidor_local.py` | Site inteiro no PC (seção 11) | existe |
 | `tests/` | pytest e `conftest.py` (cobertura na seção 3) | existe |
 | `docs/` | Só no PC, fora do Git. Especificação original e guias de método (`AJUSTE_DE_PROJETO.md`, `REFERENCIA_AGENTES_E_SKILLS.md`) | existe |
@@ -743,6 +743,13 @@ invariantes 1 a 6 são os princípios invioláveis do usuário.
 - **O Windows não traz a base de fusos horários:**
   `ZoneInfo("America/Sao_Paulo")` dá `ZoneInfoNotFoundError`. O pacote
   `tzdata` está no `requirements.txt`.
+
+**Navegador**
+
+- **O navegador só libera som depois de um gesto da pessoa.** Por isso
+  `som.preparar()` roda dentro do clique em "Jogar", antes do `await` da
+  resposta; o Safari recusa se for depois. Falha ou falta de Web Audio deixa o
+  jogo mudo, sem erro na tela.
 
 **Bibliotecas e testes**
 

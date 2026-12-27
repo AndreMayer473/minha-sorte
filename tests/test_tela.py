@@ -147,3 +147,32 @@ def test_css_usa_cores_so_nas_variaveis():
     css = (PUBLIC / "css" / "estilo.css").read_text(encoding="utf-8")
     fora_do_root = css.split("}", 1)[1]
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", fora_do_root)
+
+
+def test_botao_de_som_comeca_ligado_e_fica_na_barra_do_jogador():
+    # CONTEXTO_DESIGN.md, 7.2: ligado de início, com botão que a pessoa controla.
+    barra = re.search(r'<div class="jogador">.*?</div>', HTML, re.S).group(0)
+    botao = re.search(r'<button id="som".*?</button>', barra, re.S).group(0)
+    assert 'aria-label="Som" aria-pressed="true"' in botao
+    for desenho in re.findall(r'src="/(img/[^"]+)"', botao):
+        assert (PUBLIC / desenho).is_file(), desenho
+
+
+def test_som_nao_da_pista_do_resultado():
+    # CONTEXTO_DESIGN.md, 4.2: a música do giro é igual em toda jogada, e a
+    # comemoração só toca depois de um trio que já apareceu.
+    app = _js("app.js")
+    assert "som.comecarGiro();" in app and "som.tocarParada)" in app  # sem dizer o que saiu
+    assert app.count("som.tocarVitoria(") == 3
+    primeira = re.search(r"async function girarPrimeira.*?\n}", app, re.S).group(0)
+    assert primeira.index("if (!dados.etapa2) return;") < primeira.index("som.tocarVitoria()")
+    com_sorte = re.search(r'"com_sorte"\) \{(.*?)\n  \}', app, re.S).group(1)
+    assert "som." not in com_sorte
+
+
+def test_musicas_escolhidas_pelo_usuario():
+    # CONTEXTO_DESIGN.md, 7.2.
+    musicas = _js("musicas.js")
+    for escolha, nome in (("GIRO", "classico"), ("VITORIA", "fanfarra")):
+        assert f'const {escolha} = "{nome}";' in musicas
+        assert re.search(rf"^  {nome}: \{{", musicas, re.M), nome
