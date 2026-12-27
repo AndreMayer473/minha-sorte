@@ -819,6 +819,11 @@ Todas as fases estão concluídas; o passo a passo do deploy está no `README.md
 - Conferir no celular, com o PC na mesma rede, que o captcha no jogo só vem na
   21ª jogada do aparelho (7.8).
 
+**Limite de 100 por IP mantido** (decisão do usuário, 27/12/2026, na divulgação
+pelo Instagram); não propor aumento. Consequência aceita: pessoas diferentes no
+mesmo IPv4, comum no 4G/5G, somam as jogadas. O endereço `vercel.app` só responde
+em IPv4 (sem registro AAAA, consultado em 27/12/2026).
+
 **Alvo da proteção** (decisão do usuário, 27/12/2026): não dar para burlar pelo
 F12 do navegador. Robô e ataque dedicado ficam de fora; não propor outras
 regras no firewall da Vercel além da do país (seção 6). Por isso é aceito: IP

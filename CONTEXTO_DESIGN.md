@@ -18,7 +18,7 @@
 | 1 | Princípios |
 | 2 | Identidade visual (provisória) |
 | 3 | Componentes |
-| 4 | O desenho de cada entrega (4.1 página do jogo · 4.2 máquina e animação · 4.3 resultado e efeitos · 4.4 histórico · 4.5 avisos e erros · 4.6 receita para uma entrega nova · 4.7 perguntas frequentes · 4.8 página de versões) |
+| 4 | O desenho de cada entrega (4.1 página do jogo · 4.2 máquina e animação · 4.3 resultado e efeitos · 4.4 histórico · 4.5 avisos e erros · 4.6 receita para uma entrega nova · 4.7 perguntas frequentes · 4.8 página de versões · 4.9 divulgação) |
 | 5 | Interface |
 | 6 | Armadilhas visuais já descobertas |
 | 7 | Decisões vigentes do usuário |
@@ -367,6 +367,29 @@ Textos: seções 7.5 e 7.6 do `CONTEXTO_CODIGO.md`.
   por ele equivale a recarregar a página (invariante 19 do código); a tentativa
   já está contada, e a volta cai no passo 1.
 
+### 4.9 Divulgação (Instagram)
+
+- Imagens em `docs/stories-instagram/` (só no PC). Fonte: `fonte/stories.html`;
+  `fonte/gerar.ps1` gera os PNGs com o Chrome.
+- **5 stories de 1080 × 1920, postados em sequência:** apresentação, como funciona,
+  chances, resultados e convite com a caixa do link. Só o último chama para jogar.
+- **Fundos claros e foscos** (creme, azul, pêssego) e desenho plano. Na apresentação,
+  a árvore de possibilidades da primeira etapa: 27 resultados, com os 3 trios em
+  verde. No card das chances, cada pessoa é um resultado possível, e as que seguram
+  um troféu são os trios: 27 com 3 e 125 com 5, uma por linha.
+- **Fora:** dourado, máquina, alavanca, botão brilhante, raios, bolas de sorteio e
+  verde-escuro de mesa de jogo.
+- O card das chances mostra 3 × 3 × 3 e 5 × 5 × 5; no site, multiplicações seguem
+  proibidas (7.4 do código).
+- Texto só entre 250 e 1650 px de altura: o Instagram cobre o topo e a base.
+- Letra: Bricolage Grotesque (licença OFL, em `fonte/`), só na divulgação; o site
+  continua com as fontes do sistema (seção 2).
+- Mesmas regras de texto do site: sem expectativa, sem "quase", sem citar captcha
+  nem limite de tentativas.
+- Artes anteriores, cada uma com a sua fonte: `versao-1/` (recusada) e `versao-2/`
+  (máquina dourada, "Você está com sorte hoje?", Mega da Virada e card das 27
+  jogadas).
+
 ## 5. Interface
 
 - Duas páginas, a do jogo (4.1) e a de versões (4.8), sem menu; a ligação é o
@@ -477,6 +500,29 @@ ajustado pelo usuário sem conflito.
 - **O FAQ não informa o limite de tentativas nem quando o captcha aparece**,
   para não ajudar quem tentar burlar; não voltar a citá-los (27/12/2026).
   → 4.7.
+
+### 7.5 Divulgação
+
+- **Caixa vazia no lugar do endereço do site**, onde o usuário cola a figurinha de
+  link do Instagram; não escrever o endereço ali (27/12/2026). → 4.9.
+- **Não pode parecer chamada de casa de apostas ("tigrinho").** O usuário gostou das
+  artes da `versao-2`, mas elas passavam essa impressão: não voltar àquele visual na
+  divulgação (27/12/2026). → 4.9.
+- **Sequência definida pelo usuário:** apresentação, como funciona, categorias e
+  convite, com o card das chances no meio (27/12/2026). → 4.9.
+- **O primeiro card só apresenta:** "E se você pudesse testar a sua sorte com a
+  matemática antes de fazer uma aposta? Agora é possível!", sem botão nem convite para
+  o site; termina chamando para os próximos stories. Visual profissional: não voltar
+  ao trevo enorme sobre o campo de trevos, nem ao nome "Minha Sorte" no topo
+  (27/12/2026). → 4.9.
+- **O card "Como funciona?" usa o texto do usuário:** apelido; "Jogar" gira os
+  rolos, e 3 iguais levam à segunda etapa; esta é a "prova real", com 5 símbolos em vez
+  de 3. Dizer "rolos", não "roleta", que lembra cassino (27/12/2026). → 4.9.
+- **O card da matemática é didático, para celular,** e mostra a chance real de ganhar
+  na primeira e na segunda etapa, com **pessoas, e as que ganharam com um troféu na
+  mão**; não voltar aos trevos. Termina com a chance de trio nas duas ("Haja sorte!")
+  (27/12/2026). → 4.9.
+- **Frase do convite: "Toque e jogue por diversão"** (27/12/2026). → 4.9.
 
 ## 8. Como manter este arquivo
 
