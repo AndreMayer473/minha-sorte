@@ -38,8 +38,6 @@ LIBERADA, EXIGE, BLOQUEADA = Situacao.LIBERADA, Situacao.EXIGE_CAPTCHA, Situacao
         (1, 1, False, False, EXIGE),
         (1, 1, False, True, LIBERADA),
         (1, 1, True, False, LIBERADA),
-        # Quem acabou de confirmar na entrada não confirma de novo pela conta do IP.
-        (1, 21, False, True, LIBERADA),
         # Da 2ª à 20ª, livre. Trocar de rede (1ª daquele IP) não pede captcha.
         (2, 2, False, False, LIBERADA),
         (20, 20, False, False, LIBERADA),
@@ -47,7 +45,11 @@ LIBERADA, EXIGE, BLOQUEADA = Situacao.LIBERADA, Situacao.EXIGE_CAPTCHA, Situacao
         # Na 21ª, o captcha da entrada não serve mais.
         (21, 21, False, True, EXIGE),
         (21, 21, True, False, LIBERADA),
-        (5, 21, False, True, EXIGE),  # pelo IP
+        # A conta do IP não pede captcha: outro aparelho no mesmo Wi-Fi não o adianta.
+        (1, 21, False, True, LIBERADA),
+        (4, 21, False, True, LIBERADA),
+        (15, 41, False, True, LIBERADA),
+        (21, 38, False, True, EXIGE),
         # 100 por IP: captcha nenhum libera a 101ª.
         (5, 100, False, False, LIBERADA),
         (1, 101, True, True, BLOQUEADA),

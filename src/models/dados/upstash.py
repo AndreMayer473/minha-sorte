@@ -33,10 +33,10 @@ local captcha_ok = ARGV[3] == '1'
 local captcha_da_entrada = ARGV[4] == '1'
 local expira = tonumber(ARGV[5])
 local primeira = nav == 1
-local function exige(n) return n > 1 and (n - 1) % intervalo == 0 end
+local no_intervalo = nav > 1 and (nav - 1) % intervalo == 0
 if ip > limite_ip then return {'bloqueada', nav} end
 if not (captcha_ok or (primeira and captcha_da_entrada))
-  and (primeira or exige(nav) or exige(ip)) then return {'exige_captcha', nav} end
+  and (primeira or no_intervalo) then return {'exige_captcha', nav} end
 redis.call('SET', KEYS[1], nav)
 redis.call('EXPIREAT', KEYS[1], expira)
 redis.call('SET', KEYS[2], ip)

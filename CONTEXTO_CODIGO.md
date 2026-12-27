@@ -86,18 +86,19 @@ a regra vigente é a deste arquivo e do de design.
 - **Captcha (Turnstile) no ar,** com a regra da entrada e a cada 20 jogadas
   (7.8), e **som no ar**, publicados em 27/12/2026. Conferido ao vivo: a entrada
   pede o captcha. Falta confirmar o widget até o fim e ouvir o som num celular.
+  A contagem do captcha no jogo só pelo navegador foi publicada no mesmo dia.
 - Testado ao vivo em 27/12/2026, só com pedidos recusados: campo extra e texto
   malformado (422), cookie e token de captcha inventados, palavrão, histórico
   com parâmetro ou `Authorization` (400), `/docs` (404) e cabeçalhos do
   `vercel.json`.
 - **Filtro de palavrões no ar (7.9)**; versão reforçada publicada em 27/12/2026.
-- Testado ao vivo em 27/12/2026: chaves da Vercel aceitas, token falso recusado
-  (403) e captcha pedido também pela contagem do IP.
+- Testado ao vivo em 27/12/2026: chaves da Vercel aceitas e token falso
+  recusado (403).
 - Testado ao vivo em 27/12/2026, com 3 jogadas: `public/index.html` em `/`,
   imports `src.…`, variáveis `KV_REST_API_*`, script Lua, `MULTI`, contagem por
   navegador, só a 1ª jogada no histórico e cookie HttpOnly/Secure. Jogada em
   0,1 a 0,3 s.
-- Medido em 27/12/2026: 638 testes passando em cerca de 6 s.
+- Medido em 27/12/2026: 640 testes passando em cerca de 6 s.
 - **Versão no ar: 1.2 (7.12),** publicada em 27/12/2026.
 - Medido em 27/12/2026 no Chrome headless, com o captcha local e com as chaves
   de teste do Turnstile (360 e 320 px): entrada, 21ª jogada, widget que falha e
@@ -338,6 +339,14 @@ seção 2):
   `x-vercel-forwarded-for` enviado pelo cliente, nem fala de IPv6 (lido em
   27/12/2026).
 - Plano Hobby: duração máxima 300 s, 2 GB de memória, corpo de 4,5 MB.
+- **Firewall: só o Brasil acessa o site** (regra criada pelo usuário no
+  painel, 27/12/2026). Condição Country diferente de `BR`, ação Deny (403). A
+  regra fica **só no painel da Vercel**, não no repositório; publicar ou
+  desfazer (View Audit Log > Restore) não pede deploy. Conferido ao vivo: do
+  Brasil, página, CSS e histórico respondem 200. Falta testar de fora.
+- **403 no site inteiro não é o captcha:** o 403 dele vem só nos dois POST, em
+  JSON com `captcha_necessario`. Ferramenta, agente na nuvem ou VPN fora do
+  Brasil cai na regra do firewall.
 
 **Upstash Redis** — lido na documentação em 26/12/2026 (testado ao vivo: seção 2):
 
@@ -532,13 +541,16 @@ Frases (`{apelido}` e plurais da 7.2; onde: `frase_historico` em
 - Captcha da entrada: recarregar a página ou trocar o apelido no mesmo dia não
   pede de novo. Decisão do usuário (27/12/2026), como o intervalo de 20: não
   voltar a 10.
-- Captcha no jogo: exigido quando a contagem do navegador **ou** a do IP atinge
-  o ponto indicado. A 1ª tentativa de um IP não pede por si só: trocar de rede
-  não pede.
-- A confirmação da entrada só libera a **1ª** tentativa do dia do navegador,
-  inclusive quando a contagem do IP está num ponto de captcha (quem acabou de
-  confirmar não confirma de novo). Se valesse para as outras, um captcha
-  liberaria o dia inteiro.
+- Captcha no jogo (21ª, 41ª, 61ª...): conta só pelo **navegador**; o IP só
+  serve para o bloqueio. Decisão do usuário (27/12/2026): o captcha aparece
+  apenas na entrada e uma vez a cada 20 jogadas. Não voltar a pedi-lo pela
+  conta do IP: aparelhos no mesmo Wi-Fi somam as jogadas, e ele aparecia antes
+  da hora (relato do usuário no celular: 4ª e 15ª; reproduzido em simulação
+  com um PC no mesmo IP). Não abre brecha:
+  apagar os cookies cria um navegador novo, e a 1ª jogada de todo navegador já
+  exige captcha.
+- A confirmação da entrada só libera a **1ª** tentativa do dia do navegador.
+  Se valesse para as outras, um captcha liberaria o dia inteiro.
 - A 1ª tentativa sem a prova (invariante 11) e sem token é recusada (403) e não
   conta: pular a entrada pelo F12 não adianta.
 - Virada da meia-noite com a página aberta: a prova de ontem não vale; a 1ª
@@ -804,20 +816,24 @@ Todas as fases estão concluídas; o passo a passo do deploy está no `README.md
 - Conferir no painel do Turnstile se só o endereço do site está cadastrado: o
   servidor não confere o hostname.
 - Depois do deploy, ver ao vivo o captcha na entrada e na 21ª jogada.
+- Conferir no celular, com o PC na mesma rede, que o captcha no jogo só vem na
+  21ª jogada do aparelho (7.8).
 
 **Alvo da proteção** (decisão do usuário, 27/12/2026): não dar para burlar pelo
-F12 do navegador. Robô e ataque dedicado ficam de fora; não propor de novo o
-firewall da Vercel. Por isso é aceito: IP bloqueado ou que deve o captcha ainda
-roda o script Lua a cada POST; `token_captcha` falso consulta a Cloudflare antes
-do limite por IP; grafias com `%` do endereço do histórico
-(`/api/%68istorico`) têm cache próprio na CDN.
+F12 do navegador. Robô e ataque dedicado ficam de fora; não propor outras
+regras no firewall da Vercel além da do país (seção 6). Por isso é aceito: IP
+bloqueado ou navegador que deve o captcha ainda roda o script Lua a cada POST;
+`token_captcha` falso consulta a Cloudflare antes do limite por IP; grafias com
+`%` do endereço do histórico (`/api/%68istorico`) têm cache próprio na CDN.
 
 **Limitações aceitas:** o filtro de apelidos não pega tudo (7.9); contagem por navegador reinicia em aba anônima, outro
 aparelho ou VPN (7.8). Com o captcha na entrada, se a Cloudflare estiver fora
 do ar ou um bloqueador impedir o widget, a pessoa não entra; vale também para
 endereço não cadastrado no painel do Turnstile, como o de preview (seção 6).
 Navegador que bloqueia cookies confirma o captcha em toda jogada, porque cada
-pedido parece um navegador novo.
+pedido parece um navegador novo. Com o site só para o Brasil (seção 6), busca
+do Google e prévia de link podem falhar, e quem usa VPN é julgado pelo país da
+VPN.
 
 **Observação de ambiente:** o projeto está dentro do OneDrive, que sincroniza
 o `.venv/` (milhares de arquivos). Se a sincronização atrapalhar, avaliar com

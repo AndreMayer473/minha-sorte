@@ -423,8 +423,8 @@ ajustado pelo usuário sem conflito.
   aparece (27/12/2026). → 4.1, 4.5.
 - **O primeiro captcha vem logo depois do apelido e do "Continuar"**, antes de a
   máquina aparecer (27/12/2026). → 4.1, 4.5.
-- **Depois da entrada, o captcha volta a cada 20 jogadas** (regra na 7.8 do
-  código); não voltar a 10 (27/12/2026). → 4.5.
+- **Depois da entrada, o captcha volta a cada 20 jogadas** daquele aparelho, não
+  as da rede (regra na 7.8 do código); não voltar a 10 (27/12/2026). → 4.5.
 - **Um lugar só fala da etapa:** repetir "Etapa 1" e "Etapa 2" na tela era
   redundante; não voltar a isso (26/12/2026). → 4.2.
 - **Um clique em "Jogar" por etapa:** a primeira dá o resultado; com trio, um

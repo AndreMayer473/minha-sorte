@@ -173,15 +173,18 @@ def test_limite_de_100_por_ip_bloqueia_a_101(novo_cliente):
     assert jogar(novo_cliente(ip="198.51.100.10")).status_code == 200
 
 
-def test_captcha_tambem_vale_pela_contagem_do_ip(novo_cliente):
-    repetente = novo_cliente(ip="192.0.2.1")
-    assert jogar(repetente).status_code == 200
-    for _ in range(19):
-        assert jogar(novo_cliente(ip="192.0.2.1")).status_code == 200
-    # 21ª do IP, mesmo sendo só a 2ª deste navegador.
-    assert jogar(repetente).status_code == 403
-    # Quem acabou de confirmar na entrada não confirma de novo.
-    assert jogar(novo_cliente(ip="192.0.2.1")).status_code == 200
+def test_outro_aparelho_no_mesmo_wifi_nao_adianta_o_captcha(novo_cliente):
+    computador, celular = novo_cliente(ip="192.0.2.1"), novo_cliente(ip="192.0.2.1")
+    for _ in range(17):
+        assert jogar(computador).status_code == 200
+    # A 4ª do celular é a 21ª do IP, e mesmo assim passa.
+    for numero in range(1, 21):
+        assert jogar(celular).json()["numero_tentativa"] == numero
+    assert jogar(celular).json()["erro"] == "captcha_necessario"  # a 21ª dele
+    # E as jogadas do celular não adiantam o captcha do computador.
+    for numero in range(18, 21):
+        assert jogar(computador).json()["numero_tentativa"] == numero
+    assert jogar(computador).json()["erro"] == "captcha_necessario"
 
 
 # --- Requisições simultâneas ------------------------------------------------

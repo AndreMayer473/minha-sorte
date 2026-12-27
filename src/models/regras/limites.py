@@ -24,9 +24,9 @@ def aparece_no_historico(numero_navegador: int) -> bool:
     return numero_navegador <= LIMITE_HISTORICO
 
 
-def exige_captcha(numero: int) -> bool:
-    """21ª, 41ª, 61ª... A 1ª do navegador é tratada em `avaliar`, pelo captcha da entrada."""
-    return numero > 1 and (numero - 1) % INTERVALO_CAPTCHA == 0
+def exige_captcha(numero_navegador: int) -> bool:
+    """21ª, 41ª, 61ª... A 1ª é tratada em `avaliar`, pelo captcha da entrada."""
+    return numero_navegador > 1 and (numero_navegador - 1) % INTERVALO_CAPTCHA == 0
 
 
 def ip_bloqueado(numero_ip: int) -> bool:
@@ -42,12 +42,15 @@ def avaliar(
     `captcha_da_entrada`: o navegador confirmou o captcha hoje, ao clicar em
     "Continuar". Só vale para a 1ª tentativa do dia; se valesse para as outras,
     um captcha liberaria o dia inteiro.
+
+    O IP só serve para o bloqueio. Se pedisse captcha, os aparelhos do mesmo
+    Wi-Fi somariam as jogadas, e ele apareceria antes da 21ª de cada um.
     """
     if ip_bloqueado(numero_ip):
         return Situacao.BLOQUEADA
     primeira = numero_navegador == 1
     if captcha_ok or (primeira and captcha_da_entrada):
         return Situacao.LIBERADA
-    if primeira or exige_captcha(numero_navegador) or exige_captcha(numero_ip):
+    if primeira or exige_captcha(numero_navegador):
         return Situacao.EXIGE_CAPTCHA
     return Situacao.LIBERADA
