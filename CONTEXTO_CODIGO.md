@@ -85,7 +85,7 @@ a regra vigente é a deste arquivo e do de design.
   (`gru1`), planos gratuitos.
 - **Captcha (Turnstile) no ar.** Falta antes de divulgar: revisão de
   segurança.
-- **Filtro de palavrões pronto (7.9)**, testado no PC; ainda não publicado.
+- **Filtro de palavrões no ar (7.9)**, testado ao vivo em 27/12/2026.
 - Testado ao vivo em 27/12/2026: chaves da Vercel aceitas, token falso recusado
   (403), captcha pedido também pela contagem do IP (na 8ª jogada de um
   navegador novo) e, conferido pelo usuário, a cada 10 jogadas.
@@ -155,7 +155,8 @@ por padrão.
 
 | Arquivo de teste | O que cobre |
 |---|---|
-| `tests/test_estrutura.py` | O app carrega; `public/` não é montada (invariante 18) |
+| `tests/test_estrutura.py` | O app carrega; `public/` não é montada (invariante 18); `/docs`, `/redoc` e `/openapi.json` desligadas |
+| `tests/test_upstash.py` | Banco travado (servidor falso no PC) vira `ErroDeDados`; tempo limite vale por padrão |
 | `tests/test_regras.py` | Testes obrigatórios 1, 2 e 3: todas as tentativas possíveis e contagens; percentuais e aproximações exibidos batem com as frações; sorteio só com símbolos da etapa, uma chamada de `secrets.choice` por rolo; tentativa impossível recusada. Também a invariante 15 (imports analisados com `ast`) |
 | `tests/test_textos.py` | Teste obrigatório 4: textos literais de resultado, detalhe, histórico, plurais e avisos; regras gerais dos textos em todas as tentativas possíveis |
 | `tests/test_api.py` | Testes obrigatórios 5 a 9 (campo extra, limites e captcha, simultaneidade, meia-noite, apelido), cookie, histórico, falha do Redis e sorteio só depois dos limites |
@@ -177,6 +178,7 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | Caminho | Papel | Estado |
 |---|---|---|
 | `src/main.py` | Cria o `app` do FastAPI (a Vercel o encontra aqui), registra os controllers e responde 503 para `ErroDeDados` e `ErroDeConfiguracao` | existe |
+| `vercel.json` | Cabeçalhos de segurança do site (seção 6) | existe |
 | `src/config.py` | `Config`, `ErroDeConfiguracao`, `carregar()`: variáveis de ambiente (seção 3) | existe |
 | `src/controllers/dependencias.py` | `obter_config`, `obter_repositorio`, `obter_captcha`, `obter_agora`: injeção de dependência do FastAPI | existe |
 | `src/controllers/tentativas.py` | `POST /api/tentativas`, `PedidoTentativa`, cookie `ms_navegador`, leitura do IP | existe |
@@ -194,7 +196,7 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `src/models/regras/probabilidades.py` | `CHANCES` (por `Resultado`: chance total e de cada etapa) | existe |
 | `src/models/dados/repositorio.py` | Contrato: `Protocol Repositorio`, `Reserva`, `ErroDeDados`, chaves `ms:<data>:navegador:<código>`, `ms:<data>:ip:<hmac>`, `ms:<data>:historico` | existe |
 | `src/models/dados/memoria.py` | `RepositorioEmMemoria` (testes e PC) | existe |
-| `src/models/dados/upstash.py` | `RepositorioUpstash`: script Lua de reserva e `MULTI` no histórico | existe |
+| `src/models/dados/upstash.py` | `RepositorioUpstash`: script Lua de reserva, `MULTI` no histórico e tempo limite de 5 s (`TEMPO_LIMITE_S`) | existe |
 | `src/models/externos/captcha.py` | `CaptchaTurnstile`, `CaptchaLocal` (aceita o token `"local"`), `CaptchaIndisponivel` (falta alguma das chaves: recusa tudo) e `ErroDeCaptcha` | existe |
 | `src/views/textos.py` | `linhas_resultado`, `linhas_passagem`, `linhas_detalhe`, `frase_historico`, `AVISO_PRIVACIDADE`, `AVISO_LIMITE`, `MENSAGENS_DE_ERRO` | existe |
 | `src/views/respostas.py` | Monta o JSON: `resposta_tentativa`, `resposta_historico`, `resposta_erro`, `item_para_guardar`, `item_do_historico` | existe |
@@ -252,7 +254,8 @@ Skills: nenhuma (o projeto não faz chamada de IA).
 
 - Sem cookie na entrada: `Set-Cookie ms_navegador` (HttpOnly, Secure,
   SameSite=Lax, 1 ano).
-- Erros: `{"erro", "mensagem"}` (o 422 usa o formato padrão do FastAPI). O
+- Erros: `{"erro", "mensagem"}` (o 422 também: o
+  padrão do FastAPI repetia a entrada e dava erro 500 com texto malformado). O
   POST responde com `Cache-Control: no-store`. Textos em `MENSAGENS_DE_ERRO`
   (`src/views/textos.py`):
 
@@ -261,6 +264,7 @@ Skills: nenhuma (o projeto não faz chamada de IA).
 | 400 | `apelido_invalido` | `Use de 2 a 20 caracteres: letras, números, espaço, ponto, hífen ou sublinhado.` |
 | 400 | `apelido_bloqueado` | `Este apelido não é permitido. Escolha outro.` |
 | 400 | `cookie_invalido` (apaga o cookie) | `Não foi possível reconhecer este navegador. Recarregue a página.` |
+| 422 (POST) e 400 (histórico com parâmetro) | `pedido_invalido` | `Pedido inválido.` |
 | 403 | `captcha_necessario` (+ `modo_captcha`: `"local"`, `"turnstile"` ou null; + `chave_site_captcha`: só no modo `"turnstile"`, senão null) | `Confirme que você não é um robô para continuar.` |
 | 429 | `limite_diario` | `O limite de tentativas de hoje foi atingido. O jogo libera de novo à meia-noite (horário de Brasília).` |
 | 503 | `indisponivel` | `O jogo está indisponível no momento.` |
@@ -278,6 +282,9 @@ Skills: nenhuma (o projeto não faz chamada de IA).
   (invariante 20).
 - `Cache-Control: public, max-age=0, s-maxage=10`: a CDN segura 10 s, para
   caber no plano gratuito do Redis; o navegador não guarda.
+- Endereço com parâmetro (`?x=1`) ou cabeçalho `Authorization` → 400 sem ler o
+  Redis: a CDN guarda uma cópia por endereço completo (medido em 27/12/2026) e
+  não usa o cache com `Authorization`; cada pedido seria uma leitura.
 
 ## 6. Comportamento de sistemas externos
 
@@ -292,9 +299,14 @@ vivo):
 - Python suportado: 3.12 (padrão), 3.13, 3.14 e 3.15. A versão vem de
   `.python-version`, `pyproject.toml` ou `Pipfile.lock`; sem versão, usa a 3.12.
 - Dependências: lê `pyproject.toml`, `requirements.txt` ou `Pipfile`.
-- `vercel.json` não é obrigatório.
+- `vercel.json` não é obrigatório; o do projeto só envia cabeçalhos de
+  segurança (contra moldura e tipo trocado). A CSP dele só tem
+  `frame-ancestors`: uma completa precisaria liberar o Turnstile.
 - IP do cliente: `x-vercel-forwarded-for` é o cabeçalho que um proxy no meio
-  não sobrescreve.
+  não sobrescreve. A Vercel diz que sobrescreve o `x-forwarded-for` "to prevent
+  IP spoofing"; a documentação não diz o que acontece com um
+  `x-vercel-forwarded-for` enviado pelo cliente, nem fala de IPv6 (lido em
+  27/12/2026).
 - Plano Hobby: duração máxima 300 s, 2 GB de memória, corpo de 4,5 MB.
 
 **Upstash Redis** — lido na documentação em 26/12/2026 (testado ao vivo: seção 2):
@@ -489,6 +501,8 @@ Frases (`{apelido}` e plurais da 7.2; onde: `frase_historico` em
   ponto indicado.
 - Contagens zeram à meia-noite (7.10).
 - A 101ª tentativa do mesmo IP já é bloqueada; captcha não libera.
+- "Mesmo IP": no IPv4, o endereço; no IPv6, o bloco /64, que uma casa costuma
+  receber inteiro. Onde: `_origem` em `identificacao.py`.
 - Tentativa recusada (captcha faltando ou inválido, bloqueio) não conta.
 - Onde: `src/models/regras/limites.py`, repetido no Lua de
   `src/models/dados/upstash.py`.
@@ -661,7 +675,12 @@ invariantes 1 a 6 são os princípios invioláveis do usuário.
 - **O `upstash-redis` reenvia a requisição sozinho**, o que contaria a
   tentativa duas vezes se a resposta se perdesse. O cliente usa
   `rest_retries=0` (`upstash.py`).
-
+- **A `upstash-redis` 1.10.0 cria o cliente HTTP com `timeout=None` e não tem
+  opção para mudar.** O `upstash.py` ajusta o cliente interno
+  (`_redis._http._client.timeout`). Ao atualizar a biblioteca, rode
+  `tests/test_upstash.py`: ele falha se esse caminho mudar. Os 5 s valem por
+  etapa (conectar, cada leitura), não para o total. Se o tempo acaba depois de
+  o Redis contar, a tentativa fica contada sem sorteio.
 - **O Starlette avisa para usar `httpx2` no `TestClient`**, mas o `httpx` não
   pode ser desinstalado: o `upstash-redis` depende dele (medido com
   `pip check`).
@@ -683,9 +702,13 @@ usuário):
 - Testar ao vivo no Upstash o bloqueio da 101ª por IP, cliques simultâneos e a expiração à meia-noite.
 - Confirmar na Vercel o IP pelo cabeçalho. Fora dela o código cai no
   `x-forwarded-for`, que pode ser forjado.
-- `/docs` do FastAPI está exposto. Decidir na publicação.
-- O cliente do Upstash está sem timeout (o padrão da biblioteca é `None`).
-  Resolver antes de publicar.
+- **Gasto da cota do Redis:** um IP já bloqueado, ou que deve o captcha, roda o
+  script Lua a cada POST. Proposta: limitar a taxa no firewall da Vercel;
+  confirmar antes o que o plano Hobby permite.
+- POST com `token_captcha` falso consulta a Cloudflare antes de qualquer
+  limite por IP.
+- Conferir no painel do Turnstile se só o endereço do site está cadastrado: o
+  servidor não confere o hostname.
 
 **Limitações aceitas:** o filtro de apelidos não pega tudo (7.9); contagem por navegador reinicia em aba anônima, outro
 aparelho ou VPN (7.8).

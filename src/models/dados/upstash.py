@@ -14,12 +14,16 @@ O que já foi testado ao vivo: CONTEXTO_CODIGO.md, seções 2 e 10.
 import json
 from datetime import date, datetime
 
+import httpx
 from upstash_redis import Redis
 
 from src.models.regras import limites
 from src.models.regras.limites import Situacao
 
 from .repositorio import ErroDeDados, Reserva, chave_historico, chave_ip, chave_navegador
+
+# Quanto esperar pelo Redis antes de responder "indisponível".
+TEMPO_LIMITE_S = 5.0
 
 # Espelho de limites.avaliar (src/models/regras/limites.py). Mudou lá, muda aqui.
 _SCRIPT_RESERVA = """
@@ -42,10 +46,14 @@ return {'liberada', nav, ip}
 
 
 class RepositorioUpstash:
-    def __init__(self, url: str, token: str) -> None:
+    def __init__(self, url: str, token: str, tempo_limite_s: float = TEMPO_LIMITE_S) -> None:
         # rest_retries=0: se a resposta se perder, a biblioteca reenviaria o
         # script, e a tentativa seria contada duas vezes.
         self._redis = Redis(url=url, token=token, rest_retries=0, allow_telemetry=False)
+        # A biblioteca cria o cliente HTTP sem tempo limite e não tem opção
+        # para isso: ajusta-se o cliente interno. Ao atualizar upstash-redis,
+        # tests/test_upstash.py avisa se este caminho mudou.
+        self._redis._http._client.timeout = httpx.Timeout(tempo_limite_s)
 
     def reservar_tentativa(
         self, dia: date, navegador: str, ip: str, captcha_ok: bool, expira_em: datetime

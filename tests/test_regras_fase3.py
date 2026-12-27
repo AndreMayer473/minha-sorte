@@ -126,3 +126,18 @@ def test_cookie_com_caractere_nao_ascii_e_recusado_sem_erro():
 @pytest.mark.parametrize("invisivel", ["\u3164\u3164", "\u115f\u1160", "\uffa0\uffa0", "A\u3164"])
 def test_apelido_com_letra_invisivel_e_recusado(invisivel):
     assert apelido.validar(invisivel) is None
+
+
+def _hash(ip):
+    return identificacao.hash_do_ip(ip, date(2026, 12, 27), CHAVE)
+
+
+def test_ipv6_conta_pelo_bloco_da_rede():
+    assert _hash("2804:14c:1:2::1") == _hash("2804:14c:1:2:ffff:ffff:ffff:ffff")
+    assert _hash("2804:14c:1:2::1") != _hash("2804:14c:1:3::1")
+
+
+def test_ipv4_conta_pelo_endereco_inteiro():
+    assert _hash("203.0.113.7") != _hash("203.0.113.8")
+    assert _hash("::ffff:203.0.113.7") == _hash("203.0.113.7")
+    assert _hash("desconhecido") != _hash("203.0.113.7")

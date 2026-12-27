@@ -10,6 +10,7 @@
 import base64
 import hashlib
 import hmac
+import ipaddress
 import secrets
 from datetime import date
 
@@ -40,6 +41,24 @@ def verificar(valor: str, chave: bytes) -> str | None:
     return codigo
 
 
+def _origem(ip: str) -> str:
+    """O que conta como "o mesmo IP".
+
+    No IPv4 é o endereço. No IPv6 é o bloco /64 (a primeira metade), que é o
+    que uma casa costuma receber: com o endereço inteiro, trocar de endereço
+    dentro de casa zeraria a contagem.
+    """
+    try:
+        endereco = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if endereco.version == 4:
+        return str(endereco)
+    if endereco.ipv4_mapped:  # "::ffff:1.2.3.4" é um IPv4 escrito como IPv6
+        return str(endereco.ipv4_mapped)
+    return str(ipaddress.IPv6Address(int(endereco) >> 64 << 64))
+
+
 def hash_do_ip(ip: str, dia: date, chave: bytes) -> str:
-    mensagem = f"{dia.isoformat()}|{ip}".encode()
+    mensagem = f"{dia.isoformat()}|{_origem(ip)}".encode()
     return hmac.new(chave, mensagem, hashlib.sha256).hexdigest()

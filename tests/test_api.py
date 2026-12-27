@@ -394,3 +394,42 @@ def test_falha_ao_gravar_historico_responde_indisponivel_com_cookie(
     assert COOKIE_NAVEGADOR in r.headers.get("set-cookie", "")  # o mesmo navegador continua
     app_de_teste.dependency_overrides[obter_repositorio] = lambda: repositorio
     assert jogar(cliente).json()["numero_tentativa"] == 2  # a 1ª ficou contada
+
+
+# --- Pedidos feitos para atrapalhar -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("caminho", "cabecalhos"),
+    [("/api/historico?x=1", {}), ("/api/historico", {"Authorization": "x"})],
+)
+def test_historico_que_fura_o_cache_e_recusado_sem_ler_o_banco(
+    cliente, repositorio, monkeypatch, caminho, cabecalhos
+):
+    def leitura_proibida(dia):
+        raise AssertionError("leu o banco")
+
+    monkeypatch.setattr(repositorio, "ler_historico", leitura_proibida)
+    r = cliente.get(caminho, headers=cabecalhos)
+    assert r.status_code == 400
+    assert r.json()["erro"] == "pedido_invalido"
+    assert r.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        '{"apelido": "\\ud800"}',
+        '{"apelido": "Ana", "token_captcha": "\\ud800"}',
+        '{"apelido": NaN}',
+        '{"apelido": "' + "x" * 5000 + '"}',
+        "isto não é JSON",
+    ],
+)
+def test_corpo_malformado_recebe_422_sem_repetir_o_que_veio(cliente, corpo):
+    r = cliente.post(
+        "/api/tentativas", content=corpo.encode(), headers={"Content-Type": "application/json"}
+    )
+    assert r.status_code == 422
+    assert r.json() == {"erro": "pedido_invalido", "mensagem": "Pedido inválido."}
+    assert jogar(cliente).json()["numero_tentativa"] == 1
