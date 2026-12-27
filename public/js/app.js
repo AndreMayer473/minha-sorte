@@ -1,0 +1,274 @@
+// Lógica da tela: identifica a pessoa, pede a tentativa, espera a animação e
+// mostra o resultado. Cada clique em "Jogar" gira uma etapa: a primeira e, só
+// se sair trio nela, a segunda. O servidor já mandou as duas (invariante 19):
+// o segundo clique só mostra a que estava guardada em `pendente`.
+// A animação mora em animacao.js; aqui não se decide nada sobre o resultado.
+
+import { MENSAGEM_SEM_CONEXAO, buscarHistorico, jogar } from "./api.js";
+import { animarJogada, esperar, mostrarRolosParados, puxarAlavanca, soltarConfetes } from "./animacao.js";
+import { criarContador } from "./contador.js";
+import { criarHistorico } from "./historico.js";
+import { MENSAGEM_APELIDO_INVALIDO, validarApelido } from "./identificacao.js";
+
+const PAUSA_ANTES_DO_AVISO_MS = 800; // tempo de ver o trio na máquina
+const INTERVALO_CONTADOR_MS = 10_000;
+const TEXTO_ANTES_DE_JOGAR = "A segunda etapa só acontece se sair um trio na primeira.";
+const TEXTO_RESUMO_ETAPA1 = "Saiu na primeira etapa:";
+
+const $ = (id) => document.getElementById(id);
+const el = {
+  identificacao: $("identificacao"),
+  apelido: $("apelido"),
+  erroApelido: $("erro-apelido"),
+  jogo: $("jogo"),
+  jogadorNome: $("jogador-nome"),
+  trocar: $("trocar"),
+  captcha: $("captcha"),
+  captchaMensagem: $("captcha-mensagem"),
+  captchaConfirmar: $("captcha-confirmar"),
+  maquina: $("maquina"),
+  etapa: $("etapa"),
+  etapaTexto: $("etapa-texto"),
+  etapaSimbolos: $("etapa-simbolos"),
+  estrela: $("estrela"),
+  rolos: [...document.querySelectorAll(".rolo__fita")].map((fita, i) => ({
+    fita,
+    placa: document.querySelectorAll(".placa")[i],
+  })),
+  alavanca: $("alavanca"),
+  jogar: $("jogar"),
+  cartao: $("cartao"),
+  linhas: [$("linha1"), $("linha2"), $("linha3")],
+  botaoDetalhe: $("botao-detalhe"),
+  detalhe: $("detalhe"),
+  detalhes: [$("detalhe1"), $("detalhe2")],
+  avisosLimite: [$("aviso-limite1"), $("aviso-limite2")],
+  erroGeral: $("erro-geral"),
+  passagem: $("passagem"),
+  passagemSimbolos: $("passagem-simbolos"),
+  passagemLinhas: [$("passagem1"), $("passagem2")],
+  passagemContinuar: $("passagem-continuar"),
+  confetes: $("confetes"),
+};
+
+const historico = criarHistorico({
+  lista: $("lista-historico"),
+  vazio: $("historico-vazio"),
+  data: $("historico-data"),
+  buscar: buscarHistorico,
+});
+
+const contador = criarContador($("contador-rotulo"), $("contador-texto"));
+
+let apelido = null; // definido na identificação
+let jogando = false;
+let pendente = null; // tentativa que espera o clique da segunda etapa
+
+function preencher(elementos, textos) {
+  elementos.forEach((elemento, i) => {
+    elemento.textContent = textos[i];
+  });
+}
+
+// Um lugar só fala da etapa: vazio enquanto a primeira gira; com trio, o que saiu.
+function mostrarEtapa(texto, simbolos = []) {
+  el.etapa.hidden = !texto; // vazia, não ocupa espaço
+  el.etapaTexto.textContent = texto;
+  el.etapaSimbolos.replaceChildren(
+    ...simbolos.map((simbolo) => {
+      const item = document.createElement("li");
+      const imagem = document.createElement("img");
+      imagem.src = `/img/simbolos/${simbolo.id}.svg`;
+      imagem.alt = "";
+      item.append(imagem, simbolo.nome);
+      return item;
+    }),
+  );
+  el.etapaSimbolos.hidden = simbolos.length === 0;
+}
+
+function irParaIdentificacao(erro) {
+  limparTela();
+  el.jogo.hidden = true;
+  el.identificacao.hidden = false;
+  el.erroApelido.textContent = erro || "";
+  el.erroApelido.hidden = !erro;
+  el.apelido.focus();
+}
+
+function irParaJogo() {
+  limparTela();
+  mostrarRolosParados(el.rolos);
+  contador.atualizar();
+  el.jogadorNome.textContent = apelido;
+  el.identificacao.hidden = true;
+  el.jogo.hidden = false;
+  el.jogar.focus();
+}
+
+function limparTela() {
+  el.erroApelido.hidden = true;
+  el.erroGeral.hidden = true;
+  el.captcha.hidden = true;
+  el.cartao.hidden = true;
+  el.cartao.classList.remove("cartao--sorte");
+  el.detalhe.hidden = true;
+  el.botaoDetalhe.setAttribute("aria-expanded", "false");
+  el.maquina.classList.remove("maquina--rarissima");
+  el.estrela.hidden = true;
+  mostrarEtapa(TEXTO_ANTES_DE_JOGAR);
+}
+
+function mostrarErroGeral(mensagem) {
+  el.erroGeral.textContent = mensagem;
+  el.erroGeral.hidden = false;
+}
+
+function pedirCaptcha(dados) {
+  el.captchaMensagem.textContent = dados.mensagem;
+  el.captchaConfirmar.hidden = dados.modo_captcha !== "local";
+  el.captcha.hidden = false;
+}
+
+async function girarPrimeira(dados) {
+  mostrarEtapa("");
+  await animarJogada(el.rolos, dados.etapa1, dados.simbolos_da_etapa1);
+  if (!dados.etapa2) return; // sem trio na primeira: a tentativa acaba aqui
+  mostrarEtapa(TEXTO_RESUMO_ETAPA1, dados.etapa1);
+  await esperar(PAUSA_ANTES_DO_AVISO_MS);
+}
+
+// O pop-up "você passou para a segunda etapa", com o trio que saiu.
+function abrirPassagem(dados) {
+  preencher(el.passagemLinhas, dados.textos.passagem);
+  el.passagemSimbolos.replaceChildren(
+    ...dados.etapa1.map((simbolo) => {
+      const medalha = document.createElement("span");
+      medalha.className = "medalha";
+      const imagem = document.createElement("img");
+      imagem.src = `/img/simbolos/${simbolo.id}.svg`;
+      imagem.alt = "";
+      medalha.append(imagem);
+      return medalha;
+    }),
+  );
+  el.passagem.showModal();
+}
+
+function mostrarResultado(dados) {
+  preencher(el.linhas, dados.textos.resultado);
+  preencher(el.detalhes, dados.textos.detalhe);
+  preencher(el.avisosLimite, dados.textos.aviso_limite);
+
+  // Efeitos (CONTEXTO_DESIGN.md, 4.3)
+  if (dados.resultado === "sorte_rarissima") {
+    el.maquina.classList.add("maquina--rarissima");
+    el.estrela.hidden = false;
+    soltarConfetes(el.confetes);
+  } else if (dados.resultado === "muita_sorte") {
+    soltarConfetes(el.confetes);
+  } else if (dados.resultado === "com_sorte") {
+    el.cartao.classList.add("cartao--sorte");
+  }
+  el.cartao.hidden = false;
+
+  if (dados.item_historico) historico.adicionarLocal(dados.item_historico);
+}
+
+function travar() {
+  jogando = true;
+  el.jogar.disabled = true;
+  el.trocar.disabled = true;
+  historico.pausar(); // não revela o resultado no histórico antes da hora
+}
+
+function destravar() {
+  jogando = false;
+  el.jogar.disabled = false;
+  // Falta a segunda etapa: "Trocar" e o histórico só voltam depois dela.
+  if (pendente) return;
+  el.trocar.disabled = false;
+  // Botão desativado perde o foco: devolve, para jogar de novo pelo teclado (princípio 5).
+  if (!el.jogo.hidden && document.activeElement === document.body) {
+    el.jogar.focus({ preventScroll: true });
+  }
+  historico.retomar();
+}
+
+async function jogarSegunda() {
+  if (jogando || !pendente) return;
+  const dados = pendente;
+  pendente = null;
+  travar();
+  puxarAlavanca(el.alavanca);
+  try {
+    await animarJogada(el.rolos, dados.etapa2, dados.simbolos_da_etapa2);
+    mostrarResultado(dados);
+  } finally {
+    destravar();
+  }
+}
+
+async function tentar(tokenCaptcha) {
+  if (jogando) return;
+  travar();
+  limparTela();
+  puxarAlavanca(el.alavanca);
+
+  try {
+    const { ok, dados } = await jogar(apelido, tokenCaptcha);
+    if (ok) {
+      contador.registrar(dados.numero_tentativa);
+      await girarPrimeira(dados);
+      if (dados.etapa2) {
+        pendente = dados;
+        abrirPassagem(dados);
+      } else {
+        mostrarResultado(dados);
+      }
+    } else if (dados.erro === "apelido_invalido") {
+      irParaIdentificacao(dados.mensagem);
+    } else if (dados.erro === "captcha_necessario") {
+      pedirCaptcha(dados);
+    } else {
+      mostrarErroGeral(dados.mensagem || MENSAGEM_SEM_CONEXAO);
+    }
+  } catch {
+    mostrarErroGeral(MENSAGEM_SEM_CONEXAO);
+  } finally {
+    destravar();
+  }
+}
+
+el.identificacao.addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  apelido = validarApelido(el.apelido.value);
+  if (apelido) irParaJogo();
+  else irParaIdentificacao(MENSAGEM_APELIDO_INVALIDO);
+});
+
+el.trocar.addEventListener("click", () => irParaIdentificacao());
+
+el.jogar.addEventListener("click", () => (pendente ? jogarSegunda() : tentar()));
+
+// O pop-up só avisa. Fechado (botão ou Esc), o foco vai para o "Jogar" da
+// máquina, o único que gira a segunda etapa.
+el.passagemContinuar.addEventListener("click", () => el.passagem.close());
+el.passagem.addEventListener("close", () => {
+  if (pendente) el.jogar.focus();
+});
+
+el.captchaConfirmar.addEventListener("click", () => tentar("local"));
+
+el.botaoDetalhe.addEventListener("click", () => {
+  const abrir = el.detalhe.hidden;
+  el.detalhe.hidden = !abrir;
+  el.botaoDetalhe.setAttribute("aria-expanded", String(abrir));
+});
+
+// Aba aberta na virada do dia: o contador volta a 0 junto com o histórico.
+setInterval(() => {
+  if (!jogando) contador.atualizar();
+}, INTERVALO_CONTADOR_MS);
+
+historico.iniciar();

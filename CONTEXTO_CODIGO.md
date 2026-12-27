@@ -1,0 +1,676 @@
+# Minha Sorte — contexto do código
+
+**Atualizado em:** 27/12/2026
+
+> **O que é este arquivo.** A memória de trabalho da programação do projeto,
+> para uma IA (ou pessoa nova) continuar o desenvolvimento sem repetir
+> investigação: **o que vale hoje, por quê, onde está no código e o que já foi
+> medido**. **Não é histórico:** o histórico é o git
+> (`git log -p -- CONTEXTO_CODIGO.md`).
+>
+> **Como usar.** Procure pelo título da seção ou por uma palavra e leia só o
+> trecho; não leia o arquivo inteiro.
+>
+> **Aparência** (telas, cores, efeitos, decisões de layout do usuário) mora
+> em [`CONTEXTO_DESIGN.md`](CONTEXTO_DESIGN.md).
+>
+> **Mantenha-o atualizado editando no lugar** — regras na seção 12.
+
+| Seção | Assunto |
+|---|---|
+| 1 | O que é |
+| 2 | Estado atual e números medidos |
+| 3 | Como rodar e como verificar |
+| 4 | Topologia dos arquivos |
+| 5 | Interfaces do projeto |
+| 6 | Comportamento de sistemas externos |
+| 7 | Regras de domínio (7.1 termos · 7.2 símbolos · 7.3 categorias · 7.4 probabilidades · 7.5 textos do resultado · 7.6 detalhe por etapa · 7.7 histórico · 7.8 limites · 7.9 apelido · 7.10 dia e meia-noite · 7.11 fora do escopo) |
+| 8 | Decisões de arquitetura e invariantes |
+| 9 | Armadilhas já descobertas |
+| 10 | Pendências e limitações |
+| 11 | Ferramentas de desenvolvimento |
+| 12 | Como manter este arquivo |
+
+---
+
+## 1. O que é
+
+Site com um caça-níquel de 3 rolos: a pessoa informa um apelido, joga e
+descobre como foi a sorte dela naquela tentativa; depois o site explica, de
+forma simples, qual era a chance daquele resultado.
+
+- **Público:** pessoas que acreditam em sorte e querem testar por diversão.
+- **Diferencial:** sorteio honesto e probabilidade explicada com a jogada da
+  própria pessoa.
+- **Hobby, sem fins lucrativos:** sem apostas, dinheiro, prêmios, anúncios ou
+  vendas.
+- **Custo zero:** só serviços e bibliotecas gratuitos, sem cartão cadastrado.
+
+O que entrega:
+
+1. Tentativa sorteada no servidor: uma jogada na primeira etapa e, só com trio
+   nela, uma na segunda (7.1 a 7.4).
+2. Tela de resultado com a categoria e a chance dela (7.5).
+3. Detalhe da chance em cada etapa (7.6).
+4. Histórico público das últimas 20 tentativas do dia (7.7).
+5. Limites de tentativas, captcha e bloqueio por IP (7.8).
+6. Perguntas frequentes, com texto fixo em `public/index.html` (desenho:
+   `CONTEXTO_DESIGN.md`, 4.7). Mudou uma regra: confira esse texto.
+
+Sistemas externos: **Vercel** (hospedagem, plano Hobby), **Upstash Redis**
+(dados, plano gratuito), **Cloudflare Turnstile** (captcha, plano gratuito).
+
+Repositório git local, branch `main` = produção (seção 8, invariante 22).
+Fora do versionamento: `.env`, `.venv/`, `tmp/`, `.vercel/` e a pasta
+`docs/`, que fica só no PC (pedido do usuário, 27/12/2026; ver `.gitignore`).
+Os outros `.md` vão para o GitHub.
+
+A especificação original do usuário está em
+`docs/prompt-minha-sorte.md` (só no PC), para consulta:
+a regra vigente é a deste arquivo e do de design.
+
+## 2. Estado atual e números medidos
+
+- **Fase 1 (base) concluída:** estrutura MVC, arquivos de contexto,
+  `CLAUDE.md`, `AGENTS.md`, `README.md`, equipe de agentes e teste de fumaça.
+- **Fase 2 (regras do jogo) concluída:** sorteio, classificação,
+  probabilidades e textos, com testes.
+- **Fases 3 (API e dados) e 4 (tela provisória) prontas para teste local**,
+  aguardando validação do usuário. Foram feitas juntas por decisão dele
+  (26/12/2026): quer o programa pronto para testar; segurança, IP etc. ficam
+  para quando subir na Vercel.
+- Ficaram para a publicação: Turnstile real, filtro de palavrões, teste ao
+  vivo do Upstash e da Vercel (imports, IP) e revisão de segurança.
+- **Nada foi testado ao vivo no Upstash nem na Vercel.**
+- Medido em 27/12/2026: 171 testes passando em cerca de 3 s.
+- Medido em 26/12/2026 no Chrome headless: tela percorrida em 360, 320 e
+  1200 px de largura, sem rolagem horizontal.
+- Medido em 26/12/2026 no servidor local, com curl: páginas 200, tentativa
+  aceita, campo extra 422, histórico com `Cache-Control`, cookie HttpOnly e
+  Secure.
+- Testes de mutação manuais fizeram a suíte falhar com cada erro proposital:
+  percentual, classificação, rolos dependentes, sorteio repetido quando sai
+  "sem sorte" e import de rede em `regras/`.
+
+## 3. Como rodar e como verificar
+
+Comandos no PowerShell, na raiz do projeto. Eles chamam o Python do `.venv`
+pelo caminho, sem precisar ativar o ambiente (evita o erro de
+`ExecutionPolicy` do Windows ao rodar `Activate.ps1`).
+
+| Para quê | Comando |
+|---|---|
+| Criar o ambiente (uma vez) | `py -3.14 -m venv .venv` |
+| Instalar dependências | `.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt` |
+| Rodar os testes | `.\.venv\Scripts\python.exe -m pytest` |
+| Rodar o site no PC (http://127.0.0.1:8000) | `.\.venv\Scripts\python.exe ferramentas\servidor_local.py` |
+
+O servidor local usa dados em memória, captcha local e chaves de
+desenvolvimento, e monta `public/` (só ali; ver seção 11).
+
+| Variável de ambiente | Para que serve |
+|---|---|
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Acesso ao Redis |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | O mesmo, com os nomes da integração da Vercel |
+| `CHAVE_COOKIE` | Assina o cookie do navegador |
+| `CHAVE_HMAC_IP` | Gera o HMAC do IP |
+| `MINHA_SORTE_DADOS=memoria` | Só no PC: dados em memória, sem Redis |
+| `MINHA_SORTE_CAPTCHA=local` | Só no PC: captcha local |
+
+Modelo sem valores: `.env.example`. Leitura: `src/config.py`.
+
+**Nada lê o arquivo `.env`.** Na Vercel, as variáveis são cadastradas no painel
+do projeto; no PC, definidas no PowerShell. O `servidor_local.py` usa memória
+por padrão.
+
+- `requirements.txt`: só produção (a Vercel instala este). `requirements-dev.txt`
+  inclui o de produção e acrescenta as ferramentas de teste.
+- `pytest.ini` põe a raiz no caminho de importação: os testes importam
+  `src.main`, `src.models...`.
+- Os testes não precisam de rede, Redis nem credencial. Os das regras do
+  jogo não podem passar a precisar (invariante 15).
+- `tests/conftest.py` troca as dependências (`app.dependency_overrides`):
+  repositório em memória, captcha local, relógio controlável. O cliente usa
+  `base_url` https, porque o cookie é Secure.
+
+| Arquivo de teste | O que cobre |
+|---|---|
+| `tests/test_estrutura.py` | O app carrega; `public/` não é montada (invariante 18) |
+| `tests/test_regras.py` | Testes obrigatórios 1, 2 e 3: todas as tentativas possíveis e contagens; percentuais e aproximações exibidos batem com as frações; sorteio só com símbolos da etapa, uma chamada de `secrets.choice` por rolo; tentativa impossível recusada. Também a invariante 15 (imports analisados com `ast`) |
+| `tests/test_textos.py` | Teste obrigatório 4: textos literais de resultado, detalhe, histórico, plurais e avisos; regras gerais dos textos em todas as tentativas possíveis |
+| `tests/test_api.py` | Testes obrigatórios 5 a 9 (campo extra, limites e captcha, simultaneidade, meia-noite, apelido), cookie, histórico, falha do Redis e sorteio só depois dos limites |
+| `tests/test_regras_fase3.py` | Limites, dia, apelido e identificação (cookie e HMAC do IP) |
+| `tests/test_tela.py` | Aviso de privacidade e mensagem de apelido inválido iguais aos do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, um SVG por símbolo, JS sem `innerHTML`, cor hex só no `:root` do CSS |
+
+## 4. Topologia dos arquivos
+
+O servidor segue **MVC** (pedido do usuário, 26/12/2026):
+
+- **Model** (`src/models/`): as regras do jogo e o acesso aos dados.
+- **View** (`src/views/` no servidor e `public/` no navegador): como a
+  informação é apresentada — os textos e o formato da resposta; a página.
+- **Controller** (`src/controllers/`): recebe a requisição HTTP, chama os
+  models, entrega o resultado à view e responde.
+
+| Caminho | Papel | Estado |
+|---|---|---|
+| `src/main.py` | Cria o `app` do FastAPI (a Vercel o encontra aqui), registra os controllers e responde 503 para `ErroDeDados` e `ErroDeConfiguracao` | existe |
+| `src/config.py` | `Config`, `ErroDeConfiguracao`, `carregar()`: variáveis de ambiente (seção 3) | existe |
+| `src/controllers/dependencias.py` | `obter_config`, `obter_repositorio`, `obter_captcha`, `obter_agora`: injeção de dependência do FastAPI | existe |
+| `src/controllers/tentativas.py` | `POST /api/tentativas`, `PedidoTentativa`, cookie `ms_navegador`, leitura do IP | existe |
+| `src/controllers/historico.py` | `GET /api/historico` e o cache de 10 s | existe |
+| `src/models/regras/` | Regras puras, sem rede (abaixo) | existe |
+| `src/models/regras/limites.py` | Constantes dos limites, `Situacao`, `avaliar`, `exige_captcha`, `aparece_no_historico` | existe |
+| `src/models/regras/dia.py` | `agora()`, `dia_de`, `proxima_meia_noite` (America/Sao_Paulo) | existe |
+| `src/models/regras/apelido.py` | `normalizar`, `validar` (sem filtro de palavrões ainda) | existe |
+| `src/models/regras/identificacao.py` | Cookie assinado com HMAC (`assinar`, `verificar`) e `hash_do_ip` (IP com a data) | existe |
+| `src/models/regras/simbolos.py` | Identificadores dos símbolos, `SIMBOLOS_POR_ETAPA`, `NOMES` (rótulo na máquina, com acento e maiúscula), `PLURAIS`, tipo `Jogada`, `trio(jogada)` e dataclass `Tentativa` (imutável; `etapa2` é None sem trio na primeira; recusa símbolo fora da etapa, número errado de rolos e segunda etapa sem trio na primeira) | existe |
+| `src/models/regras/sorteio.py` | `sortear_jogada(etapa)`, `sortear_tentativa()` | existe |
+| `src/models/regras/classificacao.py` | `Categoria`, `Resultado`, `classificar(tentativa)` | existe |
+| `src/models/regras/probabilidades.py` | `CHANCES` (por `Resultado`: chance total e de cada etapa) | existe |
+| `src/models/dados/repositorio.py` | Contrato: `Protocol Repositorio`, `Reserva`, `ErroDeDados`, chaves `ms:<data>:navegador:<código>`, `ms:<data>:ip:<hmac>`, `ms:<data>:historico` | existe |
+| `src/models/dados/memoria.py` | `RepositorioEmMemoria` (testes e PC) | existe |
+| `src/models/dados/upstash.py` | `RepositorioUpstash`: script Lua de reserva e `MULTI` no histórico | existe, não testado ao vivo |
+| `src/models/externos/captcha.py` | `CaptchaLocal` (aceita o token `"local"`) e `CaptchaIndisponivel` (padrão: recusa tudo até a fase 5) | existe; Turnstile na fase 5 |
+| `src/views/textos.py` | `linhas_resultado`, `linhas_passagem`, `linhas_detalhe`, `frase_historico`, `AVISO_PRIVACIDADE`, `AVISO_LIMITE`, `MENSAGENS_DE_ERRO` | existe |
+| `src/views/respostas.py` | Monta o JSON: `resposta_tentativa`, `resposta_historico`, `resposta_erro`, `item_para_guardar`, `item_do_historico` | existe |
+| `public/index.html`, `public/css/estilo.css` | Página única e estilo; a Vercel serve `public/` direto | existe |
+| `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (tentativas de hoje e jogadas extras, 7.8) | existe |
+| `public/img/` | `simbolos/*.svg` (5), `maquina.svg` (gabinete), `estrela.svg` e `sem-trio.svg` | existe |
+| `ferramentas/servidor_local.py` | Site inteiro no PC (seção 11) | existe |
+| `tests/` | pytest e `conftest.py` (cobertura na seção 3) | existe |
+| `docs/` | Só no PC, fora do Git. Especificação original e guias de método (`AJUSTE_DE_PROJETO.md`, `REFERENCIA_AGENTES_E_SKILLS.md`) | existe |
+| `.claude/agents/` | Equipe de agentes do Claude Code (ver `CLAUDE.md`) | existe |
+| `requirements.txt` / `requirements-dev.txt` | Dependências fixadas de produção / de desenvolvimento | existe |
+| `.python-version` | Python 3.14, lido pela Vercel e igual ao local | existe |
+| `pytest.ini` | Configuração do pytest | existe |
+| `.gitattributes` | Finais de linha LF em qualquer sistema | existe |
+| `.env.example` | Nomes das variáveis de ambiente, sem valores | existe |
+
+**Quem importa de quem** (setas = "pode importar"):
+
+- `main` → `controllers`; e, para tratar erros, `views`, `ErroDeDados` e
+  `ErroDeConfiguracao`
+- `controllers` → `models`, `views`, `config`
+- `src/config.py` é lido só pelos controllers (`main` importa dele apenas a
+  exceção); os models recebem valores por parâmetro
+- `views` → `models/regras` (nomes e plurais dos símbolos)
+- `models/dados` e `models/externos` → `models/regras`
+- `models/regras` → só a biblioteca padrão do Python. Nunca importa FastAPI,
+  Redis, rede ou `views` (invariante 15).
+- Ninguém importa `controllers`, exceto `main`.
+
+**Forma do import:** dentro de `models/regras/` é relativo
+(`from .simbolos import ...`); `views` usa o absoluto (`src.models.regras...`).
+
+Skills: nenhuma (o projeto não faz chamada de IA).
+
+## 5. Interfaces do projeto
+
+**POST /api/tentativas**
+
+- Entrada: `{"apelido": str, "token_captcha": str|null}`. Campo extra → 422
+  (invariante 24).
+- Ordem: valida o apelido → identifica navegador e IP → valida o captcha, se
+  veio → reserva a tentativa (limites, atômico) → sorteia (7.1) → registra no histórico → responde (invariante 19).
+- Saída 200:
+
+| Campo | Conteúdo |
+|---|---|
+| `numero_tentativa` | Número da tentativa no dia, no navegador |
+| `etapa1`, `etapa2` | Lista de `{"id", "nome"}`; `etapa2` é null sem trio na primeira |
+| `simbolos_da_etapa1`, `simbolos_da_etapa2` | Lista de `{"id", "nome"}` com todos os símbolos da etapa (para o giro) |
+| `resultado` | `id` do `Resultado` (7.3) |
+| `categoria` | Nome da categoria |
+| `textos` | `{"resultado": [3 linhas], "detalhe": [2], "aviso_limite": [2], "passagem": [2] ou null (sem trio na primeira)}` |
+| `no_historico` | bool |
+| `item_historico` | Item como no GET, ou null |
+
+- Sem cookie na entrada: `Set-Cookie ms_navegador` (HttpOnly, Secure,
+  SameSite=Lax, 1 ano).
+- Erros: `{"erro", "mensagem"}` (o 422 usa o formato padrão do FastAPI). O
+  POST responde com `Cache-Control: no-store`. Textos em `MENSAGENS_DE_ERRO`
+  (`src/views/textos.py`):
+
+| Status | `erro` | `mensagem` |
+|---|---|---|
+| 400 | `apelido_invalido` | `Use de 2 a 20 caracteres: letras, números, espaço, ponto, hífen ou sublinhado.` |
+| 400 | `cookie_invalido` (apaga o cookie) | `Não foi possível reconhecer este navegador. Recarregue a página.` |
+| 403 | `captcha_necessario` (+ `modo_captcha`: `"local"` ou null) | `Confirme que você não é um robô para continuar.` |
+| 429 | `limite_diario` | `O limite de tentativas de hoje foi atingido. O jogo libera de novo à meia-noite (horário de Brasília).` |
+| 503 | `indisponivel` | `O jogo está indisponível no momento.` |
+
+- A mensagem de `indisponivel` não afirma que nada foi registrado: se a
+  gravação no histórico falha depois do sorteio, a resposta é esse 503, com o
+  cookie novo e sem o resultado, e a tentativa fica contada (invariante 14).
+
+**GET /api/historico**
+
+- Saída: `{"agora": epoch, "itens": [{"frase", "resultado", "momento"}]}`,
+  as últimas 20 do dia (7.7). Sem IP, código do navegador nem identificador
+  (invariante 20).
+- `Cache-Control: public, max-age=0, s-maxage=10`: a CDN segura 10 s, para
+  caber no plano gratuito do Redis; o navegador não guarda.
+
+## 6. Comportamento de sistemas externos
+
+**Vercel** — lido na documentação oficial em 26/12/2026 (ainda não testado ao
+vivo):
+
+- Detecta o FastAPI por uma variável `app` em `app.py`, `index.py`,
+  `server.py`, `main.py`, `wsgi.py` ou `asgi.py`, na raiz ou em `src/` ou
+  `app/`. `src/main.py` está na lista.
+- Serve `public/` pela CDN na raiz do site (`public/logo.svg` → `/logo.svg`).
+  A documentação diz para **não** montar `public/` com `app.mount()`.
+- Python suportado: 3.12 (padrão), 3.13, 3.14 e 3.15. A versão vem de
+  `.python-version`, `pyproject.toml` ou `Pipfile.lock`; sem versão, usa a 3.12.
+- Dependências: lê `pyproject.toml`, `requirements.txt` ou `Pipfile`.
+- `vercel.json` não é obrigatório.
+- IP do cliente: `x-vercel-forwarded-for` é o cabeçalho que um proxy no meio
+  não sobrescreve.
+- Plano Hobby: duração máxima 300 s, 2 GB de memória, corpo de 4,5 MB.
+
+**Upstash Redis** — lido na documentação em 26/12/2026 (não testado ao vivo):
+
+- Biblioteca `upstash-redis` 1.10.0: fala por HTTP, recomendada para
+  serverless; o cliente é criado fora do handler e reaproveitado.
+- `from_env` lê `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN`; a
+  integração da Vercel cria `KV_REST_API_URL` e `KV_REST_API_TOKEN`.
+- Pipeline não é atômico; `MULTI` é.
+- Conferido no código da biblioteca: `eval(script, keys, args)`, `multi()`,
+  `lrange`, `expireat`; exceção `UpstashError`.
+- Plano gratuito: 500 mil comandos por mês, 250 MB, sem cartão.
+
+**Cloudflare Turnstile**: ainda não consultado. Ler a documentação oficial
+atual antes de integrar (fase 5).
+
+## 7. Regras de domínio
+
+Regras decididas pelo usuário: não alterar, remover ou acrescentar sem
+perguntar a ele.
+
+### 7.1 Termos
+
+- **Jogada:** o giro dos 3 rolos em uma etapa.
+- **Tentativa:** uma única jogada na primeira etapa e, só se sair trio nela,
+  uma única jogada na segunda. Sem trio na primeira, a tentativa acaba ali
+  (decisão do usuário, 26/12/2026; substitui "todos jogam as duas" da
+  especificação original).
+- **Trio:** 3 símbolos iguais na mesma jogada. Qualquer trio vale nas duas
+  etapas. Dois iguais não têm tratamento especial.
+- Os rolos giram e param um de cada vez, primeiro na etapa 1, depois na 2, se houver (a
+  animação é do navegador; o resultado já veio pronto do servidor).
+
+### 7.2 Símbolos
+
+| Etapa | Símbolos em cada rolo | Combinações |
+|---|---|---|
+| 1 | tucano, guaraná, onça | 3 × 3 × 3 = 27 |
+| 2 | tucano, guaraná, onça, arara, trevo | 5 × 5 × 5 = 125 |
+
+Plurais: tucanos, guaranás, onças, araras, trevos.
+
+Onde: `src/models/regras/simbolos.py`. Identificadores em ASCII (`tucano`,
+`guarana`, `onca`, `arara`, `trevo`) porque vão no JSON e viram nome de arquivo
+SVG.
+
+### 7.3 Categorias
+
+Exatamente 4, uma por `Resultado`. Não existe trio só na segunda etapa.
+
+| Categoria | Condição |
+|---|---|
+| Sorte raríssima | Trio nas duas etapas, com o mesmo símbolo |
+| Muita sorte | Trio nas duas etapas, com símbolos diferentes |
+| Com sorte | Trio na etapa 1 e nenhum na 2 |
+| Sem sorte | Sem trio na etapa 1 (a 2 não é jogada) |
+
+Onde: `src/models/regras/classificacao.py`. `Resultado` tem os
+identificadores e `Categoria` os nomes exibidos; `Resultado.categoria` liga os
+dois.
+
+### 7.4 Probabilidades
+
+Contagem em 27 × 125 = 3.375 casos. Sem trio na primeira etapa a tentativa
+acaba ali, então cada uma dessas 24 jogadas vale por 125 casos.
+`tests/test_regras.py` percorre as 399 tentativas possíveis com esses pesos e
+confere as contagens (invariante 17).
+
+| Resultado | Casos | Chance | Aproximação | Etapa 1 | Etapa 2 |
+|---|---|---|---|---|---|
+| Sorte raríssima | 3 | 0,09% | 1 a cada 1.125 (exato) | 11,1% (1 a cada 9) | 0,8% (1 a cada 125) |
+| Muita sorte | 12 | 0,36% | cerca de 1 a cada 281 | 11,1% (1 a cada 9) | 3,2% (cerca de 1 a cada 31) |
+| Com sorte | 360 | 10,7% | cerca de 1 a cada 9 | 11,1% (1 a cada 9) | 96% (24 a cada 25) |
+| Sem sorte | 3.000 | 88,9% | 8 a cada 9 (exato) | 88,9% (8 a cada 9) | não jogada |
+
+- Formato: vírgula decimal; as duas categorias raras com 2 casas, as demais
+  com 1. Na aproximação, "cerca de" só quando ela não é exata.
+- A etapa 2 de "raríssima" é a chance de repetir **o mesmo** trio (1/125); a de
+  "muita sorte" é a de um trio **diferente** do primeiro (4/125).
+- As colunas de "sem trio" (88,9% e 96%) não aparecem na tela: quem não formou
+  trio lê a chance de formar, 11,1% na etapa 1 (`CHANCE_TRIO_NA_PRIMEIRA`) e 4%,
+  1 a cada 25, na etapa 2 (`CHANCE_TRIO_NA_SEGUNDA`, qualquer trio).
+- Nunca mostrar ao usuário frações, multiplicações nem combinações.
+- Onde: `src/models/regras/probabilidades.py`. Os textos são os literais do
+  usuário, não gerados por fórmula. O teste confere o arredondamento "meio para
+  cima" e que "cerca de" só aparece quando a aproximação não é exata, com erro
+  abaixo de 5%.
+
+### 7.5 Textos da tela de resultado
+
+Mostrar a probabilidade do resultado da própria pessoa; em "sem sorte", a
+chance de **ganhar** (formar o trio), nunca a de perder (pedido do usuário,
+26/12/2026). Nunca citar ou comparar outras categorias. Manter as aspas nos nomes das categorias. Os
+textos vêm do servidor (`linhas_resultado` em `src/views/textos.py`).
+`{apelido}` é o apelido,
+`{s1}`/`{s2}` o plural do símbolo do trio.
+
+| Resultado | Linha 1 | Linha 2 | Linha 3 |
+|---|---|---|---|
+| Raríssima | `{apelido}, você tirou "sorte raríssima"!` | `Foram 3 {s1} na primeira etapa e 3 {s1} de novo na segunda.` | `A chance de formar o mesmo trio duas vezes era de apenas 0,09% (1 a cada 1.125 tentativas).` |
+| Muita sorte | `{apelido}, você tirou "muita sorte"!` | `Foram 3 {s1} na primeira etapa e 3 {s2} na segunda.` | `A chance de formar dois trios diferentes era de apenas 0,36% (cerca de 1 a cada 281 tentativas).` |
+| Com sorte | `{apelido}, você está "com sorte"!` | `Foram 3 {s1} na primeira etapa.` | `A chance de formar um trio só na primeira etapa era de apenas 10,7% (cerca de 1 a cada 9 tentativas).` |
+| Sem sorte | `{apelido}, você está "sem sorte".` | `Nenhum trio se formou na primeira etapa.` | `A chance de formar um trio na primeira etapa era de 11,1% (1 a cada 9 tentativas).` |
+
+"Sem sorte": sem exclamação e sem a palavra "apenas". Nenhum texto pode criar
+expectativa (invariante 5).
+
+**Passagem para a segunda etapa:** com trio na primeira, a tela mostra um aviso
+antes da segunda jogada (`linhas_passagem` em `src/views/textos.py`). Ele não
+antecipa nada da segunda:
+
+- `Parabéns, {apelido}! Você passou para a segunda etapa.`
+- `Saíram 3 {s1}. Agora é a prova real: uma única jogada, com 5 símbolos em cada rolo em vez de 3.`
+
+### 7.6 Detalhe por etapa
+
+Em todas as categorias, botão **"Qual era a minha chance em cada etapa?"**. Ele
+abre só duas linhas, na unidade "jogadas", com os números da 7.4. É sempre a
+chance de **ganhar** em cada etapa, mesmo para quem não formou trio; não voltar
+à chance de perder. Cada frase diz de que é a chance (pedidos do usuário).
+
+| Resultado | Primeira linha | Segunda linha |
+|---|---|---|
+| Raríssima | `Primeira etapa: a chance de formar um trio era de 11,1% (1 a cada 9 jogadas).` | `Segunda etapa: a chance de repetir o mesmo trio era de 0,8% (1 a cada 125 jogadas).` |
+| Muita sorte | `Primeira etapa: a chance de formar um trio era de 11,1% (1 a cada 9 jogadas).` | `Segunda etapa: a chance de formar um trio diferente era de 3,2% (cerca de 1 a cada 31 jogadas).` |
+| Com sorte | `Primeira etapa: a chance de formar um trio era de 11,1% (1 a cada 9 jogadas).` | `Segunda etapa: a chance de formar um trio era de 4% (1 a cada 25 jogadas).` |
+| Sem sorte | `Primeira etapa: a chance de formar um trio era de 11,1% (1 a cada 9 jogadas).` | `Segunda etapa: não foi jogada, porque não saiu trio na primeira.` |
+
+Onde: `linhas_detalhe` e `_SEGUNDA_ETAPA` em `src/views/textos.py`.
+
+### 7.7 Histórico
+
+- As últimas 20 tentativas **do dia**, da mais recente para a mais antiga, de
+  todas as categorias: quem não forma trio também aparece.
+- Zera à meia-noite (7.10).
+- De cada navegador, só entra a 1ª tentativa do dia; as seguintes não entram,
+  mesmo com trio (7.8; decisão do usuário, 26/12/2026).
+- Empate de horário: vale a ordem de registro no servidor.
+- O navegador atualiza a cada 10 s, só com a aba visível, e não atualiza
+  durante a animação de quem está jogando (detalhes de tela →
+  `CONTEXTO_DESIGN.md`, 4.4).
+- Tempo decorrido ao lado de cada item ("há 2 min").
+- O armazenamento guarda dados (apelido, `etapa1`, `etapa2` ou null, `momento`); a
+  frase é montada na leitura (`item_do_historico`), para os textos terem uma
+  fonte só. Item inválido é pulado.
+- A tela escolhe o desenho do trio reconhecendo o plural na frase
+  (`SIMBOLO_DO_PLURAL` em `public/js/historico.js`), porque o contrato da API
+  (seção 5) não manda o símbolo. Mudou um plural ou a forma da frase: confira
+  esse arquivo.
+
+Frases (`{apelido}` e plurais da 7.2; onde: `frase_historico` em
+`src/views/textos.py`):
+
+| Resultado | Frase |
+|---|---|
+| Raríssima | `{apelido} tirou "sorte raríssima": 3 {s1} nas duas etapas` |
+| Muita sorte | `{apelido} tirou "muita sorte": 3 {s1} e depois 3 {s2}` |
+| Com sorte | `{apelido} está "com sorte": 3 {s1} na primeira etapa` |
+| Sem sorte | `{apelido} está "sem sorte"` |
+
+### 7.8 Limites de tentativas
+
+| Tentativa no dia | Comportamento |
+|---|---|
+| 1ª | Joga e aparece no histórico, com ou sem trio |
+| 2ª em diante | Joga normalmente, mas não aparece no histórico |
+| 11ª, 21ª, 31ª e daí a cada 10 | Exige captcha antes de sortear |
+| Acima de 100 pelo mesmo IP | Bloqueia até a meia-noite, com mensagem clara |
+
+- Histórico: conta por **navegador** (cookie, invariante 10).
+- Captcha: exigido quando a contagem do navegador **ou** a do IP atinge o
+  ponto indicado.
+- Contagens zeram à meia-noite (7.10).
+- A 101ª tentativa do mesmo IP já é bloqueada; captcha não libera.
+- Tentativa recusada (captcha faltando ou inválido, bloqueio) não conta.
+- Onde: `src/models/regras/limites.py`, repetido no Lua de
+  `src/models/dados/upstash.py`.
+- O contador da tela (`public/js/contador.js`) só mostra: o número vem do
+  servidor e é lembrado no `localStorage` (`ms_contador`) com a data de
+  Brasília. A 1ª tentativa do dia não entra na conta: depois dela o rótulo
+  muda e o número mostrado é o do servidor menos 1. Não limita nada. Desenho: `CONTEXTO_DESIGN.md`, 4.2.
+- Aviso exibido em todo resultado, literal (`AVISO_LIMITE`
+  em `src/views/textos.py`):
+  - `Só a primeira tentativa do dia aparece no histórico. Você pode continuar jogando, mas as outras não aparecem nele.`
+  - `Jogar mais vezes não muda a chance de cada tentativa: ela é sempre a mesma.`
+- Limitação aceita: aba anônima, outro aparelho ou VPN reiniciam a contagem
+  por navegador. Não criar login para resolver.
+
+### 7.9 Apelido
+
+- De 2 a 20 caracteres: letras, números, espaço, ponto, hífen e sublinhado.
+- Letras = qualquer letra Unicode; números = dígitos decimais.
+- Antes de validar, normaliza: NFC, `strip` e espaços repetidos viram um.
+  Onde: `src/models/regras/apelido.py`.
+- `validarApelido` em `public/js/identificacao.js` é uma cópia da regra, só
+  para responder rápido na tela; quem decide é o servidor. Mudou
+  `apelido.py`: mude lá também.
+- Recusa os caracteres invisíveis U+115F, U+1160, U+3164 e U+FFA0
+  (`_LETRAS_INVISIVEIS`), porque passam em `isalpha()`.
+- Passa por um filtro de palavrões (como fazer: seção 10).
+- Não pedir data de nascimento, e-mail nem qualquer outro dado.
+- Antes de jogar, a tela avisa: `Seu apelido e o resultado da sua primeira tentativa do dia aparecem no histórico público.`
+  (`AVISO_PRIVACIDADE` em `src/views/textos.py`).
+
+### 7.10 Dia e meia-noite
+
+"Hoje" é a data no fuso **America/Sao_Paulo**. Histórico, contagens e HMAC do
+IP expiram à meia-noite desse fuso (invariante 16). Onde:
+`src/models/regras/dia.py`; a virada é testada em `tests/test_api.py`.
+
+### 7.11 Fora do escopo
+
+Login, ranking, apostas, prêmios, anúncios, data de nascimento, categoria
+para dois símbolos iguais, simulação de várias jogadas e estatísticas de
+outros dias. Pedir ao usuário antes de qualquer coisa parecida.
+
+## 8. Decisões de arquitetura e invariantes
+
+O código cita estes números em comentários ("invariante 8"). Não renumere. As
+invariantes 1 a 6 são os princípios invioláveis do usuário.
+
+1. **Rolos independentes.** Nenhum rolo, etapa ou tentativa influencia outro:
+   cada rolo é sorteado sozinho, sem olhar os demais nem o passado. A primeira
+   etapa só decide se a segunda acontece, nunca o que sai nela. Onde:
+   `src/models/regras/sorteio.py`. O teste com espião em `secrets.choice`
+   (vale para as invariantes 1 a 3) exige exatamente 3 chamadas por etapa
+   jogada, sobre a lista completa dela (6 com trio na primeira, 3 sem).
+2. **Mesma chance para todos os símbolos de uma etapa.** Sorteio com
+   `secrets.choice` sobre a lista exata da etapa (7.2), sem repetição de
+   símbolo na lista. Onde: `src/models/regras/sorteio.py`.
+3. **O código nunca ajusta, favorece ou dificulta um resultado.** Nada de
+   sortear de novo, filtrar ou condicionar a contagem, histórico ou apelido.
+   Onde: `src/models/regras/sorteio.py`.
+4. **O sorteio acontece só no servidor.** O navegador apenas anima o que
+   recebeu.
+5. **Textos não criam expectativa nem induzem a jogar de novo.** Proibido
+   "quase", "foi por pouco", "na próxima vai" ou equivalentes.
+6. **Não é competição.** Sem ranking, pontuação ou desempate.
+7. **Sem estado no processo.** Na Vercel as funções não mantêm estado: nada de
+   histórico ou contagem em variável global ou arquivo local. Tudo no Redis.
+   Onde: `src/controllers/dependencias.py` (memória só com
+   `MINHA_SORTE_DADOS=memoria`; sem Redis configurado → 503).
+8. **Contagens atômicas no Redis**, para que cliques simultâneos não burlem o
+   limite. Onde: Lua em `upstash.py` (espelha `limites.avaliar`); `Lock` em
+   `memoria.py`; testes de simultaneidade em `tests/test_api.py`.
+9. **IP nunca em texto.** Guardar só um HMAC com chave secreta, que expira à
+   meia-noite. Onde: `src/models/regras/identificacao.py`.
+10. **Navegador identificado por código aleatório em cookie assinado**, com
+    HttpOnly, Secure e SameSite. Cookie alterado é recusado. Onde:
+    `identificacao.py` e `src/controllers/tentativas.py`.
+11. **Token do captcha validado no servidor.** Onde:
+    `src/models/externos/captcha.py`.
+12. **Apelido sempre exibido como texto** (`textContent`), nunca como HTML.
+    Teste: `tests/test_tela.py` proíbe `innerHTML` e semelhantes no JS.
+13. **Segredos só em variáveis de ambiente.** O `.env` não vai para o Git;
+    nenhum valor de segredo em código ou documentação.
+14. **Redis falhou → mensagem amigável e não sorteia.** Onde: `src/main.py`
+    trata `ErroDeDados` e `ErroDeConfiguracao` com 503. Se a falha é ao gravar
+    o histórico, já depois do sorteio, `src/controllers/tentativas.py`
+    responde 503 `indisponivel`, devolve o cookie novo e não mostra o
+    resultado; a tentativa fica contada. Teste:
+    `test_falha_ao_gravar_historico_responde_indisponivel_com_cookie`.
+15. **Regras puras sem rede.** `src/models/regras/` não importa FastAPI, Redis
+    nem nada de rede: as regras do jogo são testadas sem rede. Teste:
+    `test_regras_nao_importam_rede_nem_outras_camadas` (com `ast`: só
+    biblioteca padrão sem módulos de rede, ou import relativo de nível 1).
+16. **"Hoje" é America/Sao_Paulo.** Toda data de dia e toda expiração usam
+    esse fuso (7.10).
+17. **Números exibidos têm uma fonte só no código**, e um teste confere que
+    batem com as contagens da 7.4. Onde:
+    `src/models/regras/probabilidades.py`; teste: `tests/test_regras.py`.
+18. **`public/` não é montada com `app.mount()`**: a Vercel a serve direto.
+    Onde: `src/main.py`; teste: `tests/test_estrutura.py`. Só
+    `ferramentas/servidor_local.py` monta `public/`, no PC.
+19. **Tentativa inteira sorteada e registrada antes da resposta**, para que
+    ninguém desista ao ver a primeira etapa. Onde: `sortear_tentativa` sorteia
+    a segunda junto, se houver; `src/controllers/tentativas.py` registra antes
+    de responder. A tela só mostra a segunda no segundo clique (`pendente` em
+    `public/js/app.js`), sem falar de novo com o servidor. Consequência aceita:
+    nesse intervalo, o histórico dos outros visitantes já traz a tentativa, e
+    recarregar a página pula a animação da segunda etapa.
+20. **O histórico não expõe IP, código do navegador nem identificador.** Onde:
+    `item_do_historico` em `src/views/respostas.py`.
+21. **Dependências só em `requirements.txt` (produção) e
+    `requirements-dev.txt` (testes), com versão fixada.** Sem
+    `pyproject.toml`: a Vercel também lê esse arquivo, e duas fontes de
+    dependência abrem dúvida sobre qual vale. Versão do Python em
+    `.python-version`.
+22. **Branch `main` é a produção**; desenvolvimento usa o preview da Vercel.
+23. **Sem commit, deploy ou instalação de serviço externo sem avisar o
+    usuário.**
+24. **Nenhuma rota aceita símbolos, categoria ou resultado vindos do
+    navegador**, e campo extra na entrada é recusado. Onde: `PedidoTentativa`
+    com `extra="forbid"`; teste: `tests/test_api.py`.
+
+## 9. Armadilhas já descobertas
+
+**Ambiente Windows**
+
+- **`localhost` pode não abrir o servidor local.** O uvicorn escuta só em
+  `127.0.0.1` (IPv4), e o navegador pode tentar `localhost` pelo IPv6 (`::1`).
+  Medido em 26/12/2026: `127.0.0.1` respondeu 200, IPv6 não conectou. Use
+  http://127.0.0.1:8000. O `print` do servidor usa `flush=True`: sem isso a
+  mensagem não aparecia no terminal e parecia que nada tinha subido.
+- **Programa instalado com o VS Code aberto não aparece nos terminais dele.**
+  O VS Code guarda o PATH de quando abriu e os terminais herdam essa cópia. Em
+  26/12/2026 o Git foi instalado com o VS Code já aberto e o PowerShell dizia
+  "O termo 'git' não é reconhecido", embora `C:\Program Files\Git\cmd`
+  estivesse no PATH do sistema. Solução: fechar o VS Code por completo e abrir
+  de novo. Paliativo na sessão:
+  `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`.
+- **Ativar o `.venv` pode falhar por `ExecutionPolicy`.** Os comandos da
+  seção 3 chamam `.\.venv\Scripts\python.exe` direto e evitam o problema.
+- **O Windows não traz a base de fusos horários:**
+  `ZoneInfo("America/Sao_Paulo")` dá `ZoneInfoNotFoundError`. O pacote
+  `tzdata` está no `requirements.txt`.
+
+**Bibliotecas e testes**
+
+- **`hmac.compare_digest` com `str` não ASCII dá `TypeError`** (um cookie
+  adulterado virava erro 500). `identificacao.verificar` compara em bytes.
+- **O `upstash-redis` reenvia a requisição sozinho**, o que contaria a
+  tentativa duas vezes se a resposta se perdesse. O cliente usa
+  `rest_retries=0` (`upstash.py`).
+
+- **O Starlette avisa para usar `httpx2` no `TestClient`**, mas o `httpx` não
+  pode ser desinstalado: o `upstash-redis` depende dele (medido com
+  `pip check`).
+- **`curl` no Git Bash manda acentos na codificação errada** ("error parsing
+  the body"). Para testar à mão, mande o corpo de um arquivo UTF-8 com
+  `--data-binary @arquivo`.
+
+## 10. Pendências e limitações
+
+**Fases seguintes** (cada uma termina com testes, resumo e aprovação do
+usuário):
+
+- Fase 5 — segurança: cookie, IP, captcha e filtro de apelidos.
+- Fase 6 — publicação: revisão, passo a passo do deploy gratuito e README
+  final.
+
+**A confirmar:**
+
+- Como a Vercel resolve os imports quando a entrada é `src/main.py` (`src.x`
+  ou `x`). O código usa o absoluto `src.…` (relativo dentro das pastas).
+  Conferir no preview.
+- Testar ao vivo no Upstash o script Lua e o `MULTI`. O agente investigador
+  será criado quando houver conta no Upstash.
+- Confirmar na Vercel o IP pelo cabeçalho. Fora dela o código cai no
+  `x-forwarded-for`, que pode ser forjado.
+- Turnstile real (fase 5): sem ele, a 11ª tentativa fica impossível em
+  produção. Nome da variável ainda a confirmar na documentação.
+- Filtro de palavrões: lista própria em português ou biblioteca. Decidir com o
+  usuário na fase 5.
+- `/docs` do FastAPI está exposto. Decidir na publicação.
+- O cliente do Upstash está sem timeout (o padrão da biblioteca é `None`).
+  Resolver antes de publicar.
+
+**Limitações aceitas:** contagem por navegador reinicia em aba anônima, outro
+aparelho ou VPN (7.8).
+
+**Observação de ambiente:** o projeto está dentro do OneDrive, que sincroniza
+o `.venv/` (milhares de arquivos). Se a sincronização atrapalhar, avaliar com
+o usuário.
+
+## 11. Ferramentas de desenvolvimento
+
+| Ferramenta | O que faz |
+|---|---|
+| `ferramentas/servidor_local.py` | Sobe a API e `public/` no PC, em http://127.0.0.1:8000 (comando na seção 3) |
+
+Regra: antes de escrever um script de apoio, procure aqui. Tarefa que se
+repete vira comando novo num arquivo de ferramentas existente, não arquivo
+novo, e ganha linha nesta tabela.
+
+## 12. Como manter este arquivo
+
+- **Memória de trabalho, não histórico:** guarda o que vale hoje; o histórico
+  é o git.
+- **Edite no lugar:** regra alterada é reescrita e o texto antigo sai. Nada de
+  "ATUALIZAÇÃO" ou "antes era". Se alguém tenderia a voltar à regra antiga,
+  deixe "não volte a X: motivo".
+- **Uma data só:** troque "Atualizado em" a cada edição. Outras datas só em
+  medidas e em decisões do usuário.
+- **Cada fato num lugar só:** fato visual vai para o `CONTEXTO_DESIGN.md`; o
+  outro arquivo aponta.
+- **Números de seção e de invariante nunca mudam.** Item novo pega o próximo
+  número livre; item que deixou de valer vira `N. (retirada: motivo)`.
+- **Forma de cada item:** regra → por quê → onde → medido. Linhas curtas.
+- **Nenhum segredo:** só o nome da variável e para que serve.
+
+| Mudou… | Seção |
+|---|---|
+| O que o projeto faz / número medido de volume ou tempo | 2 |
+| Comando para rodar ou verificar | 3 (e o bloco "Comandos" do `AGENTS.md`) |
+| Arquivo criado, removido ou com papel novo | 4 |
+| Rota, comando ou saída exposta | 5 |
+| Comportamento de API ou serviço externo descoberto ou medido | 6 |
+| Regra de negócio | 7, na subseção do assunto |
+| Algo que todo código precisa respeitar | 8 (invariante) |
+| Tempo perdido com um problema | 9, no tema |
+| Pendência nova ou resolvida (resolvida sai) | 10 |
+| Script de apoio novo ou removido | 11 |
+
+Mudou aparência ou houve pedido de layout do usuário → `CONTEXTO_DESIGN.md`.
+O `README.md` só muda quando muda **o que o projeto faz** ou **como se usa**.

@@ -1,0 +1,105 @@
+"""Conferências da tela que não precisam de navegador."""
+
+import re
+from pathlib import Path
+
+from src.models.regras.classificacao import Categoria
+from src.models.regras.limites import LIMITE_IP, TAMANHO_HISTORICO
+from src.models.regras.probabilidades import CHANCE_TRIO_NA_PRIMEIRA, CHANCE_TRIO_NA_SEGUNDA
+from src.models.regras.simbolos import NOMES, PLURAIS, SIMBOLOS_POR_ETAPA
+from src.views.textos import AVISO_PRIVACIDADE, MENSAGENS_DE_ERRO
+
+PUBLIC = Path(__file__).resolve().parents[1] / "public"
+
+
+def test_aviso_de_privacidade_igual_ao_do_servidor():
+    # O texto existe no HTML e em views/textos.py: este teste mantém os dois iguais.
+    assert AVISO_PRIVACIDADE in (PUBLIC / "index.html").read_text(encoding="utf-8")
+
+
+def _js(nome: str) -> str:
+    return (PUBLIC / "js" / nome).read_text(encoding="utf-8")
+
+
+def test_mensagem_de_apelido_invalido_igual_a_do_servidor():
+    assert f'"{MENSAGENS_DE_ERRO["apelido_invalido"]}"' in _js("identificacao.js")
+
+
+def test_historico_reconhece_o_plural_de_cada_simbolo():
+    # O desenho do trio no histórico é escolhido pelo plural que está na frase.
+    bloco = re.search(r"SIMBOLO_DO_PLURAL = \{(.*?)\}", _js("historico.js"), re.S).group(1)
+    pares = dict(re.findall(r'(\w+): "(\w+)"', bloco))
+    assert pares == {plural: simbolo for simbolo, plural in PLURAIS.items()}
+
+
+def test_maquina_comeca_escondida_ate_a_identificacao():
+    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    assert re.search(r'<section id="jogo"[^>]* hidden>', html)
+    assert html.index('id="identificacao"') < html.index('id="jogo"')
+
+
+def test_contador_de_tentativas_fica_abaixo_do_botao_jogar():
+    # Pedido do usuário (CONTEXTO_DESIGN.md, 7.2).
+    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    assert html.index('id="jogar"') < html.index('class="contador"')
+
+
+def test_linha_da_etapa_fica_abaixo_do_contador():
+    # Pedido do usuário (CONTEXTO_DESIGN.md, 7.2).
+    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    assert html.index('id="contador-texto"') < html.index('id="etapa-texto"') < html.index('id="resultado"')
+
+
+def test_faq_vem_depois_do_historico_e_repete_os_numeros_do_servidor():
+    # O texto do FAQ é fixo no HTML: mudou uma regra, este teste avisa.
+    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    assert html.index('id="lista-historico"') < html.index('class="faq"')
+    faq = re.search(r'<section class="faq".*?</section>', html, re.S).group(0)
+    primeira, segunda = CHANCE_TRIO_NA_PRIMEIRA, CHANCE_TRIO_NA_SEGUNDA
+    assert f"Na primeira etapa, {primeira.percentual} ({primeira.aproximacao} jogadas)." in faq
+    assert f"Na segunda, {segunda.percentual} ({segunda.aproximacao} jogadas)." in faq
+    assert f"as {TAMANHO_HISTORICO} mais recentes" in faq
+    assert f"{len(SIMBOLOS_POR_ETAPA[2])} símbolos em cada rolo, em vez de {len(SIMBOLOS_POR_ETAPA[1])}" in faq
+    for categoria in Categoria:
+        assert f"<strong>{categoria.value.capitalize()}:</strong>" in faq
+
+
+def test_pagina_nao_revela_o_limite_de_tentativas():
+    # Pedido do usuário (CONTEXTO_DESIGN.md, 7.4).
+    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    assert "limite de tentativas" not in html.lower()
+    assert not re.search(rf"\b{LIMITE_IP}\b", html)
+    assert "robô" not in html
+
+
+def test_pop_up_da_segunda_etapa_nao_gira_a_maquina():
+    # Pedido do usuário (CONTEXTO_DESIGN.md, 7.2): ele só avisa e fecha.
+    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    pop_up = re.search(r"<dialog.*?</dialog>", html, re.S).group(0)
+    assert ">Continuar</button>" in pop_up
+    assert "Jogar</button>" not in pop_up
+    assert 'passagemContinuar.addEventListener("click", () => el.passagem.close())' in _js("app.js")
+
+
+def test_nome_do_simbolo_na_maquina_comeca_com_maiuscula():
+    # Pedido do usuário (CONTEXTO_DESIGN.md, 7.2).
+    assert list(NOMES.values()) == ["Tucano", "Guaraná", "Onça", "Arara", "Trevo"]
+
+
+def test_existe_um_svg_para_cada_simbolo():
+    for simbolo in SIMBOLOS_POR_ETAPA[2]:
+        assert (PUBLIC / "img" / "simbolos" / f"{simbolo}.svg").is_file(), simbolo
+
+
+def test_javascript_nunca_usa_innerhtml():
+    # Invariante 12: apelido e frases entram só com textContent.
+    for arquivo in (PUBLIC / "js").glob("*.js"):
+        texto = arquivo.read_text(encoding="utf-8")
+        assert not re.search(r"\.(innerHTML|outerHTML)\b|insertAdjacentHTML", texto), arquivo.name
+
+
+def test_css_usa_cores_so_nas_variaveis():
+    # Princípio 7 do CONTEXTO_DESIGN.md: nenhum hex fora do bloco :root.
+    css = (PUBLIC / "css" / "estilo.css").read_text(encoding="utf-8")
+    fora_do_root = css.split("}", 1)[1]
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", fora_do_root)

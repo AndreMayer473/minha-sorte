@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minha Sorte</title>
+  <meta name="description" content="Teste sua sorte num caça-níquel honesto e veja qual era a chance do seu resultado.">
+  <meta name="theme-color" content="#0E3529">
+  <link rel="icon" type="image/svg+xml" href="/img/simbolos/trevo.svg">
+  <link rel="stylesheet" href="/css/estilo.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <main class="pagina">
+    <h1 class="titulo">Jogue e teste a sua sorte</h1>
+
+    <!-- Passo 1: identificação. A máquina só aparece depois dela. -->
+    <form id="identificacao" class="identificacao" novalidate>
+      <label for="apelido">Seu nome ou apelido</label>
+      <input id="apelido" name="apelido" type="text" maxlength="20" autocomplete="nickname"
+             spellcheck="false" required aria-describedby="aviso-privacidade erro-apelido">
+      <p id="erro-apelido" class="erro" role="alert" hidden></p>
+      <p id="aviso-privacidade" class="aviso">Seu apelido e o resultado da sua primeira tentativa do dia aparecem no histórico público.</p>
+      <button type="submit" class="botao-primario">Continuar</button>
+    </form>
+
+    <!-- Passo 2: o jogo -->
+    <section id="jogo" class="jogo" aria-label="Jogo" hidden>
+      <div class="jogador">
+        <p class="jogador__texto">Jogando como <strong id="jogador-nome"></strong></p>
+        <button id="trocar" type="button" class="botao-texto">Trocar</button>
+      </div>
+
+      <div id="captcha" class="captcha" hidden>
+        <p id="captcha-mensagem" class="aviso" role="alert"></p>
+        <button id="captcha-confirmar" type="button" class="botao-secundario" hidden>Confirmar (modo local)</button>
+      </div>
+
+      <div id="maquina" class="maquina">
+        <!-- Leitor de tela só encontra as placas, que ficam vazias até cada rolo parar -->
+        <div class="gabinete">
+          <img class="gabinete__fundo" src="/img/maquina.svg" alt="">
+          <img id="estrela" class="estrela" src="/img/estrela.svg" alt="" hidden>
+          <div class="rolos" aria-hidden="true">
+            <div class="rolo"><div class="rolo__fita"></div></div>
+            <div class="rolo"><div class="rolo__fita"></div></div>
+            <div class="rolo"><div class="rolo__fita"></div></div>
+          </div>
+          <div class="placas">
+            <span class="placa"></span><span class="placa"></span><span class="placa"></span>
+          </div>
+          <div id="alavanca" class="alavanca" aria-hidden="true">
+            <span class="alavanca__haste"></span><span class="alavanca__bola"></span>
+          </div>
+        </div>
+        <button id="jogar" type="button" class="botao-primario botao-jogar">Jogar</button>
+        <p class="contador">
+          <span id="contador-rotulo">Tentativas de hoje</span>
+          <strong id="contador-texto" class="contador__texto">0</strong>
+        </p>
+        <div id="etapa" class="etapa">
+          <p id="etapa-texto">A segunda etapa só acontece se sair um trio na primeira.</p>
+          <ul id="etapa-simbolos" class="etapa__simbolos" hidden></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultado" class="resultado" aria-live="polite">
+      <div id="cartao" class="cartao" hidden>
+        <p id="linha1" class="cartao__titulo"></p>
+        <p id="linha2"></p>
+        <p id="linha3"></p>
+        <button id="botao-detalhe" type="button" class="botao-secundario" aria-expanded="false"
+                aria-controls="detalhe">Qual era a minha chance em cada etapa?</button>
+        <div id="detalhe" class="detalhe" hidden>
+          <p id="detalhe1"></p>
+          <p id="detalhe2"></p>
+        </div>
+        <div class="aviso">
+          <p id="aviso-limite1"></p>
+          <p id="aviso-limite2"></p>
+        </div>
+      </div>
+      <p id="erro-geral" class="erro erro--geral" role="alert" hidden></p>
+    </section>
+
+    <section class="historico" aria-labelledby="titulo-historico">
+      <header class="historico__topo">
+        <div>
+          <h2 id="titulo-historico" class="historico__titulo">Últimos resultados</h2>
+          <p id="historico-data" class="historico__data">&nbsp;</p>
+        </div>
+        <div class="historico__enfeite" aria-hidden="true">
+          <span class="medalha"><img src="/img/simbolos/tucano.svg" alt=""></span>
+          <span class="medalha"><img src="/img/simbolos/onca.svg" alt=""></span>
+          <span class="medalha"><img src="/img/simbolos/arara.svg" alt=""></span>
+        </div>
+      </header>
+      <ul id="lista-historico" class="historico__lista"></ul>
+      <p id="historico-vazio" class="historico__vazio">O histórico de hoje ainda está vazio.</p>
+    </section>
+
+    <!-- Os números repetem os do servidor: tests/test_tela.py confere -->
+    <section class="faq" aria-labelledby="titulo-faq">
+      <h2 id="titulo-faq" class="faq__titulo">Perguntas frequentes</h2>
+      <details class="faq__item">
+        <summary>Como funciona o jogo?</summary>
+        <div class="faq__resposta">
+          <p>Escreva um apelido e clique em “Jogar”: os 3 rolos giram e param um de cada vez. Se saírem 3 símbolos iguais, você formou um trio e passa para a segunda etapa.</p>
+          <p>Na segunda etapa, você clica em “Jogar” mais uma vez. Agora são 5 símbolos em cada rolo, em vez de 3. Sem trio na primeira etapa, a tentativa termina ali.</p>
+        </div>
+      </details>
+      <details class="faq__item">
+        <summary>O que significa cada resultado?</summary>
+        <div class="faq__resposta">
+          <ul>
+            <li><strong>Sorte raríssima:</strong> trio nas duas etapas, com o mesmo símbolo.</li>
+            <li><strong>Muita sorte:</strong> trio nas duas etapas, com símbolos diferentes.</li>
+            <li><strong>Com sorte:</strong> trio só na primeira etapa.</li>
+            <li><strong>Sem sorte:</strong> nenhum trio na primeira etapa.</li>
+          </ul>
+        </div>
+      </details>
+      <details class="faq__item">
+        <summary>Qual é a chance de formar um trio?</summary>
+        <div class="faq__resposta">
+          <p>Na primeira etapa, 11,1% (1 a cada 9 jogadas). Na segunda, 4% (1 a cada 25 jogadas).</p>
+        </div>
+      </details>
+      <details class="faq__item">
+        <summary>O sorteio é honesto?</summary>
+        <div class="faq__resposta">
+          <p>Sim. Cada rolo é sorteado sozinho, e todos os símbolos da etapa têm a mesma chance de sair. O sorteio não leva em conta o seu apelido, os resultados anteriores nem quantas vezes você jogou.</p>
+        </div>
+      </details>
+      <details class="faq__item">
+        <summary>Jogar mais vezes aumenta a minha chance?</summary>
+        <div class="faq__resposta">
+          <p>Não. A chance de cada tentativa é sempre a mesma.</p>
+        </div>
+      </details>
+      <details class="faq__item">
+        <summary>Quais resultados aparecem em “Últimos resultados”?</summary>
+        <div class="faq__resposta">
+          <p>Só a primeira tentativa do dia de cada navegador, com ou sem trio. A lista mostra as 20 mais recentes e recomeça à meia-noite (horário de Brasília).</p>
+        </div>
+      </details>
+      <details class="faq__item">
+        <summary>O jogo envolve dinheiro?</summary>
+        <div class="faq__resposta">
+          <p>Não. É um projeto feito por diversão, sem apostas, prêmios ou anúncios.</p>
+        </div>
+      </details>
+    </section>
+  </main>
+  <!-- Aviso de quem formou trio na primeira etapa. "Continuar" só fecha: quem gira a segunda é o "Jogar" da máquina. -->
+  <dialog id="passagem" class="passagem" aria-labelledby="passagem1" aria-describedby="passagem2">
+    <div id="passagem-simbolos" class="passagem__simbolos" aria-hidden="true"></div>
+    <p id="passagem1" class="cartao__titulo"></p>
+    <p id="passagem2"></p>
+    <button id="passagem-continuar" type="button" class="botao-primario" autofocus>Continuar</button>
+  </dialog>
+  <div id="confetes" class="confetes" aria-hidden="true"></div>
+</body>
+</html>

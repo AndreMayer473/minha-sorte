@@ -1,0 +1,45 @@
+"""Identificação do navegador e do IP sem guardar dado pessoal (invariantes 9 e 10).
+
+- Navegador: um código aleatório guardado num cookie assinado. A assinatura é
+  um HMAC (um "carimbo" calculado com uma chave secreta): quem altera o cookie
+  não consegue refazer o carimbo, e o cookie é recusado.
+- IP: nunca é guardado. Guarda-se o HMAC do IP junto com a data, que não dá
+  para reverter e muda a cada dia.
+"""
+
+import base64
+import hashlib
+import hmac
+import secrets
+from datetime import date
+
+
+def novo_codigo_navegador() -> str:
+    return secrets.token_urlsafe(16)  # letras, números, "-" e "_"; nunca "."
+
+
+def _carimbo(codigo: str, chave: bytes) -> str:
+    digest = hmac.new(chave, codigo.encode(), hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+
+def assinar(codigo: str, chave: bytes) -> str:
+    return f"{codigo}.{_carimbo(codigo, chave)}"
+
+
+def verificar(valor: str, chave: bytes) -> str | None:
+    """O código do navegador, se a assinatura confere; senão None."""
+    codigo, ponto, carimbo = valor.rpartition(".")
+    if not ponto or not codigo:
+        return None
+    # compare_digest compara em tempo constante, para não vazar pela demora
+    # quantos caracteres do carimbo estavam certos.
+    # Em bytes: com texto não ASCII (cookie adulterado) o compare_digest de str dá erro.
+    if not hmac.compare_digest(carimbo.encode(), _carimbo(codigo, chave).encode()):
+        return None
+    return codigo
+
+
+def hash_do_ip(ip: str, dia: date, chave: bytes) -> str:
+    mensagem = f"{dia.isoformat()}|{ip}".encode()
+    return hmac.new(chave, mensagem, hashlib.sha256).hexdigest()

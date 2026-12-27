@@ -1,0 +1,24 @@
+# Segredos: nunca vão para o Git (invariante 13 do CONTEXTO_CODIGO.md)
+.env
+.env.*
+!.env.example
+
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Vercel
+.vercel/
+
+# Pedidos, respostas e logs da equipe de agentes
+tmp/
+
+# Especificação original e guias de método: ficam só no PC
+docs/
+
+# Editor e sistema
+.vscode/
+Thumbs.db
+desktop.ini

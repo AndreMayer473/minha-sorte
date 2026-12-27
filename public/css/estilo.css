@@ -1,0 +1,604 @@
+/* Minha Sorte — estilo provisório. Valores e regras: CONTEXTO_DESIGN.md (seções 1 a 4).
+   Princípio 7: cores, fontes, espaços e raios só nas variáveis abaixo. */
+
+:root {
+  --cor-pagina: #0E3529;
+  --cor-pagina-clara: #1D5F4C;
+  --cor-sobre-pagina: #FFFFFF;
+  --cor-sobre-pagina-suave: #CFE3DB;
+  --cor-titulo: #F6D680;
+  --cor-fundo: #F6F4EF;
+  --cor-superficie: #FFFFFF;
+  --cor-texto: #1E2329;
+  --cor-texto-suave: #545C68;
+  --cor-borda: #DDD8CE;
+  --cor-borda-campo: #7D776C;
+  --cor-primaria: #1E6B58;
+  --cor-primaria-escura: #17533F;
+  --cor-sobre-primaria: #FFFFFF;
+  --cor-foco: #1A5FB4;
+  --cor-sorte-fundo: #E6F2EE;
+  --cor-ouro: #9A6B00;
+  --cor-ouro-fundo: #FBF1D6;
+  --cor-ouro-janela: #FFDF80;
+  --cor-aviso-fundo: #FFF5DB;
+  --cor-aviso-texto: #6B4700;
+  --cor-erro: #B3261E;
+  --cor-jogar: #C62828;
+  --cor-jogar-clara: #D93A34;
+  --cor-jogar-escura: #8E1B1B;
+  --cor-placa: #2A1B04;
+  --cor-placa-texto: #FFE9A6;
+  --cor-metal: #C08A25;
+  --cor-metal-claro: #FFF0B8;
+  --cor-metal-escuro: #7E540E;
+  --cor-desativado: #D5D8D4;
+  --cor-desativado-texto: #4A5058;
+  --cor-confete-1: #1E6B58;
+  --cor-confete-2: #F2C94C;
+  --cor-confete-3: #E03131;
+  --cor-confete-4: #1971C2;
+
+  --fonte-familia: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fonte-titulos: Georgia, "Times New Roman", serif;
+  --fonte-base: 1rem;
+  --fonte-pequena: 0.875rem;
+  --fonte-resultado: 1.25rem;
+  --fonte-titulo: 1.5rem;
+  --fonte-marca: 2.25rem;
+
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-5: 24px;
+  --esp-6: 32px;
+  --esp-7: 48px;
+
+  --raio-rolo: 12px;
+  --raio-botao: 10px;
+  --largura-max: 30rem;
+  --largura-maquina: 27rem;
+  --tamanho-medalha: 2.75rem;
+  --alvo-minimo: 48px;
+  --borda-foco: 3px;
+
+  --sombra-cartao: 0 10px 28px rgb(0 0 0 / 28%);
+  --sombra-cilindro: linear-gradient(rgb(40 22 0 / 72%), rgb(40 22 0 / 12%) 27%, rgb(255 255 255 / 0%) 42%,
+    rgb(255 255 255 / 0%) 58%, rgb(40 22 0 / 12%) 73%, rgb(40 22 0 / 72%));
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse 60rem 40rem at 50% 14rem, var(--cor-pagina-clara), var(--cor-pagina)) var(--cor-pagina) no-repeat;
+  color: var(--cor-texto);
+  font-family: var(--fonte-familia);
+  font-size: var(--fonte-base);
+  line-height: 1.5;
+}
+
+[hidden] { display: none !important; }
+
+p { margin: 0; }
+
+.pagina {
+  max-width: var(--largura-max);
+  margin: 0 auto;
+  padding: var(--esp-5) var(--esp-4) var(--esp-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+
+.titulo {
+  margin: 0;
+  font-family: var(--fonte-titulos);
+  font-size: var(--fonte-marca);
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance; /* em duas linhas no celular, elas ficam parecidas */
+  color: var(--cor-titulo);
+}
+
+/* Foco sempre visível (princípio 5) */
+:focus-visible {
+  outline: var(--borda-foco) solid var(--cor-foco);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 calc(var(--borda-foco) + 4px) var(--cor-superficie); /* anel claro: aparece também no fundo escuro */
+}
+
+/* --- Passo 1: identificação ------------------------------------------- */
+
+.identificacao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-rolo);
+  box-shadow: var(--sombra-cartao);
+}
+
+.identificacao label { font-weight: 600; }
+
+.identificacao input {
+  min-height: var(--alvo-minimo);
+  padding: 0 var(--esp-3);
+  font: inherit;
+  font-size: var(--fonte-base); /* 16 px: evita o zoom do iPhone (princípio 12) */
+  color: var(--cor-texto);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-botao);
+}
+
+/* --- Passo 2: jogo ---------------------------------------------------- */
+
+.jogo { display: flex; flex-direction: column; gap: var(--esp-4); }
+
+.jogador {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding-left: var(--esp-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-rolo);
+  box-shadow: var(--sombra-cartao);
+}
+
+.jogador__texto { min-width: 0; padding: var(--esp-2) 0; overflow-wrap: anywhere; }
+
+.aviso {
+  padding: var(--esp-2) var(--esp-3);
+  font-size: var(--fonte-pequena);
+  color: var(--cor-aviso-texto);
+  background: var(--cor-aviso-fundo);
+  border-radius: var(--raio-botao);
+}
+
+.erro { font-size: var(--fonte-pequena); color: var(--cor-erro); }
+.erro--geral {
+  padding: var(--esp-4);
+  font-size: var(--fonte-base);
+  text-align: center;
+  background: var(--cor-superficie);
+  border-radius: var(--raio-rolo);
+}
+
+.captcha { display: flex; flex-direction: column; gap: var(--esp-3); }
+.captcha .botao-secundario { background: var(--cor-superficie); }
+
+/* --- Máquina ---------------------------------------------------------- */
+
+.maquina {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.contador { display: flex; align-items: center; gap: var(--esp-3); color: var(--cor-sobre-pagina); }
+
+.contador__texto { font-size: var(--fonte-resultado); font-variant-numeric: tabular-nums; }
+
+.etapa {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fonte-pequena);
+  color: var(--cor-sobre-pagina-suave);
+}
+
+.etapa__simbolos {
+  display: flex;
+  gap: var(--esp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--cor-sobre-pagina);
+}
+
+.etapa__simbolos li { display: flex; align-items: center; gap: var(--esp-1); }
+.etapa__simbolos img { width: var(--esp-5); height: var(--esp-5); }
+
+/* O gabinete é um SVG (img/maquina.svg, 372 x 292). O que se mexe fica por
+   cima dele, em porcentagens dessas medidas: tudo encolhe e cresce junto. */
+.gabinete {
+  position: relative;
+  width: 100%;
+  max-width: var(--largura-maquina);
+  aspect-ratio: 372 / 292;
+}
+
+.gabinete__fundo { display: block; width: 100%; height: 100%; }
+
+.estrela {
+  position: absolute;
+  z-index: 1;
+  top: -5%;
+  left: 43%;
+  width: 14%;
+}
+
+.rolos {
+  position: absolute;
+  top: 13.7%;
+  left: 15.05%;
+  width: 69.9%;
+  height: 58.9%;
+  display: flex;
+  gap: 1.6%;
+}
+
+.rolo {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background: var(--cor-fundo);
+  border-radius: var(--esp-1);
+}
+
+/* Sombra em cima e embaixo: dá a curva do cilindro e deixa a linha do meio em destaque */
+.rolo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--sombra-cilindro);
+}
+
+/* A fita tem a altura de uma célula (metade da janela); as outras transbordam */
+.rolo__fita {
+  position: absolute;
+  top: 25%;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  transform: translateY(-100%);
+}
+
+.rolo__imagem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 5%;
+  object-fit: contain;
+}
+
+.placas {
+  position: absolute;
+  top: 80.8%;
+  left: 15.05%;
+  width: 69.9%;
+  height: 9.6%;
+  display: flex;
+  gap: 1.6%;
+}
+
+.placa {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: var(--fonte-pequena);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--cor-placa-texto);
+  background: var(--cor-placa);
+  border-radius: var(--esp-1);
+}
+
+.alavanca {
+  position: absolute;
+  top: 14%;
+  left: 91.1%;
+  width: 8.06%;
+  height: 36%;
+}
+
+.alavanca__haste {
+  position: absolute;
+  inset: 14% 36% 0;
+  background: linear-gradient(90deg, var(--cor-metal-escuro), var(--cor-metal-claro) 45%, var(--cor-metal));
+  border-radius: var(--esp-1);
+  transform-origin: bottom;
+}
+
+.alavanca__bola {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 35% 30%, var(--cor-superficie), var(--cor-jogar-clara) 28%, var(--cor-jogar-escura));
+  border-radius: 50%;
+}
+
+/* Sorte raríssima: janelas douradas, exclusivo dela (CONTEXTO_DESIGN.md, 4.3) */
+.maquina--rarissima .rolo { background: var(--cor-ouro-janela); box-shadow: 0 0 0 var(--borda-foco) var(--cor-titulo); }
+
+/* --- Botões ----------------------------------------------------------- */
+
+.botao-primario {
+  min-height: var(--alvo-minimo);
+  font: inherit;
+  font-weight: 600;
+  color: var(--cor-sobre-primaria);
+  background: var(--cor-primaria);
+  border: none;
+  border-radius: var(--raio-botao);
+  cursor: pointer;
+}
+
+.botao-primario:hover, .botao-primario:active { background: var(--cor-primaria-escura); }
+
+.botao-primario:disabled {
+  color: var(--cor-desativado-texto);
+  background: var(--cor-desativado);
+  cursor: not-allowed;
+}
+
+.botao-jogar {
+  width: 100%;
+  max-width: var(--largura-maquina);
+  min-height: 3.5rem;
+  font-size: var(--fonte-resultado);
+  background: linear-gradient(var(--cor-jogar-clara), var(--cor-jogar));
+  border-bottom: var(--esp-1) solid var(--cor-jogar-escura);
+}
+
+.botao-jogar:hover, .botao-jogar:active { background: var(--cor-jogar); }
+
+.botao-jogar:disabled { background: var(--cor-desativado); border-bottom-color: var(--cor-borda-campo); }
+
+.botao-texto {
+  flex-shrink: 0;
+  min-height: var(--alvo-minimo);
+  padding: 0 var(--esp-4);
+  font: inherit;
+  color: var(--cor-primaria);
+  text-decoration: underline;
+  background: transparent;
+  border: none;
+  border-radius: var(--raio-botao);
+  cursor: pointer;
+}
+
+.botao-texto:disabled { color: var(--cor-texto-suave); text-decoration: none; cursor: not-allowed; }
+
+.botao-secundario {
+  min-height: var(--alvo-minimo);
+  padding: 0 var(--esp-4);
+  font: inherit;
+  color: var(--cor-primaria);
+  background: transparent;
+  border: 1px solid var(--cor-primaria);
+  border-radius: var(--raio-botao);
+  cursor: pointer;
+}
+
+/* --- Resultado -------------------------------------------------------- */
+
+/* Sem cartão nem erro, a área continua na página (leitor de tela), mas sem somar mais um espaço */
+.resultado:not(:has(> :not([hidden]))) { margin-top: calc(var(--esp-5) * -1); }
+
+.cartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-rolo);
+  box-shadow: var(--sombra-cartao);
+}
+
+.cartao--sorte {
+  background: var(--cor-sorte-fundo);
+  border-color: var(--cor-primaria);
+}
+
+.cartao__titulo { font-family: var(--fonte-titulos); font-size: var(--fonte-titulo); font-weight: 700; line-height: 1.25; }
+
+.detalhe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding-left: var(--esp-3);
+  border-left: var(--esp-1) solid var(--cor-primaria);
+}
+
+/* --- Histórico -------------------------------------------------------- */
+
+.historico {
+  overflow: hidden; /* o topo colorido acompanha os cantos do cartão */
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-rolo);
+  box-shadow: var(--sombra-cartao);
+}
+
+.historico__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  color: var(--cor-sobre-primaria);
+  background: linear-gradient(120deg, var(--cor-primaria-escura), var(--cor-primaria));
+}
+
+.historico__titulo { margin: 0; font-family: var(--fonte-titulos); font-size: var(--fonte-titulo); line-height: 1.2; }
+
+.historico__data { font-size: var(--fonte-pequena); }
+
+.historico__enfeite, .item-historico__medalhas { display: flex; flex-shrink: 0; }
+
+/* Símbolo dentro de um círculo; no grupo, um fica um pouco sobre o outro */
+.medalha {
+  width: var(--tamanho-medalha);
+  height: var(--tamanho-medalha);
+  display: grid;
+  place-items: center;
+  background: var(--cor-superficie);
+  border: 2px solid var(--cor-borda);
+  border-radius: 50%;
+}
+
+.medalha + .medalha { margin-left: calc(var(--esp-2) * -1); }
+
+.medalha img { width: 66%; height: 66%; }
+
+.historico__enfeite .medalha { background: var(--cor-fundo); border-color: var(--cor-primaria); }
+
+.historico__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none; /* sem numeração: não é ranking */
+}
+
+.item-historico {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-3) var(--esp-4);
+  background: var(--cor-sorte-fundo);
+}
+
+.item-historico + .item-historico { border-top: 1px solid var(--cor-borda); }
+
+.item-historico__medalhas { min-width: calc(var(--tamanho-medalha) * 2 - var(--esp-2)); justify-content: center; }
+
+.item-historico__texto { min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+
+.item-historico__tempo { font-size: var(--fonte-pequena); color: var(--cor-texto-suave); }
+
+.item-historico .medalha { border-color: var(--cor-primaria); }
+
+.item-historico--sem-sorte { color: var(--cor-texto-suave); background: var(--cor-superficie); }
+.item-historico--sem-sorte .medalha { border-color: var(--cor-borda); }
+
+.item-historico--rarissima { background: var(--cor-ouro-fundo); }
+.item-historico--rarissima .medalha { border-color: var(--cor-ouro); }
+
+.item-historico--novo { animation: chegar 0.5s ease-out; }
+
+@keyframes chegar {
+  from { transform: translateY(-12px); opacity: 0; }
+}
+
+.historico__vazio { padding: var(--esp-5) var(--esp-4); text-align: center; color: var(--cor-texto-suave); }
+
+/* --- Perguntas frequentes --------------------------------------------- */
+
+.faq {
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-rolo);
+  box-shadow: var(--sombra-cartao);
+}
+
+.faq__titulo {
+  margin: 0;
+  padding: var(--esp-4);
+  font-family: var(--fonte-titulos);
+  font-size: var(--fonte-titulo);
+  line-height: 1.2;
+}
+
+.faq__item { border-top: 1px solid var(--cor-borda); }
+
+.faq__item summary {
+  min-height: var(--alvo-minimo);
+  padding: var(--esp-3) var(--esp-4);
+  font-weight: 600;
+  color: var(--cor-primaria);
+  border-radius: var(--raio-botao);
+  cursor: pointer;
+}
+
+.faq__resposta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: 0 var(--esp-4) var(--esp-4);
+}
+
+.faq__resposta ul { margin: 0; padding-left: var(--esp-5); }
+
+/* --- Aviso da segunda etapa (pop-up) ----------------------------------- */
+
+.passagem {
+  width: calc(100% - var(--esp-6));
+  max-width: var(--largura-maquina);
+  padding: var(--esp-5) var(--esp-4);
+  color: var(--cor-texto);
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: var(--cor-superficie);
+  border: var(--esp-1) solid var(--cor-metal);
+  border-radius: var(--raio-rolo);
+  box-shadow: var(--sombra-cartao);
+}
+
+.passagem[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-4);
+  animation: surgir 0.4s ease-out;
+}
+
+.passagem .botao-primario { align-self: stretch; }
+.passagem::backdrop { background: rgb(0 0 0 / 60%); }
+
+.passagem__simbolos { display: flex; gap: var(--esp-3); }
+.passagem__simbolos .medalha {
+  width: var(--esp-7);
+  height: var(--esp-7);
+  background: var(--cor-sorte-fundo);
+  border-color: var(--cor-primaria);
+}
+.passagem__simbolos .medalha + .medalha { margin-left: 0; }
+
+@keyframes surgir {
+  from { transform: scale(0.8); opacity: 0; }
+}
+
+/* --- Confetes (muita sorte e sorte raríssima) ------------------------- */
+
+.confetes {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.confete {
+  position: absolute;
+  top: -12px;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  animation: cair 2.5s ease-in forwards;
+}
+
+.confete--1 { background: var(--cor-confete-1); }
+.confete--2 { background: var(--cor-confete-2); }
+.confete--3 { background: var(--cor-confete-3); }
+.confete--4 { background: var(--cor-confete-4); }
+
+@keyframes cair {
+  to { transform: translateY(105vh) rotate(540deg); opacity: 0.9; }
+}
+
+/* Princípio 6: sem giro e sem confete com movimento reduzido */
+@media (prefers-reduced-motion: reduce) {
+  .item-historico--novo, .passagem[open] { animation: none; }
+  .confete { display: none; }
+}

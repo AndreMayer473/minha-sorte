@@ -1,0 +1,5 @@
+# Dependências só de desenvolvimento e testes (não vão para a Vercel).
+-r requirements.txt
+pytest==9.2.0
+httpx2==2.18.2    # usado pelo TestClient do FastAPI nos testes da API
+uvicorn==0.58.0   # servidor do ferramentas/servidor_local.py
