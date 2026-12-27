@@ -48,9 +48,32 @@ def test_maquina_comeca_escondida_ate_a_identificacao():
     assert HTML.index('id="identificacao"') < HTML.index('id="jogo"')
 
 
-def test_contador_de_tentativas_fica_abaixo_do_botao_jogar():
+def test_contador_fica_abaixo_do_botao_jogar_e_comeca_escondido():
     # CONTEXTO_DESIGN.md, 7.2.
-    assert HTML.index('id="jogar"') < HTML.index('class="contador"')
+    contador = re.search(r'<p id="contador"[^>]* hidden>.*?</p>', HTML, re.S)
+    assert HTML.index('id="jogar"') < contador.start()
+    assert "<span>Jogadas fora do histórico</span>" in contador.group(0)
+    assert "Tentativas de hoje" not in HTML
+
+
+def test_aviso_do_historico_aparece_so_na_primeira_do_dia_sem_trio():
+    # CONTEXTO_DESIGN.md, 7.2: resultado, pausa, aviso; o contador vem ao fechar.
+    app = _js("app.js")
+    assert app.count("avisoHistorico.showModal()") == 1
+    assert re.search(
+        r"\} else \{\s+mostrarResultado\(dados\);\s+if \(primeiraDoDia\) \{"
+        r"\s+await esperar\(PAUSA_ANTES_DO_AVISO_MS\);\s+el\.avisoHistorico\.showModal\(\);",
+        app,
+    )
+    assert re.search(
+        r'avisoHistorico\.addEventListener\("close", \(\) => \{\s+contador\.atualizar\(\);', app
+    )
+    # Antes disso o contador não aparece, nem pelo relógio de 10 s.
+    assert "if (primeiraDoDia) contador.esconder();" in app
+    assert "if (!jogando && !pendente && !el.avisoHistorico.open) contador.atualizar();" in app
+    pop_up = re.search(r'<dialog id="aviso-historico".*?</dialog>', HTML, re.S).group(0)
+    assert "As próximas jogadas de hoje não vão aparecer no histórico." in pop_up
+    assert ">OK</button>" in pop_up
 
 
 def test_linha_da_etapa_fica_abaixo_do_contador():
@@ -87,7 +110,7 @@ def test_pagina_nao_revela_o_limite_de_tentativas():
 
 def test_pop_up_da_segunda_etapa_nao_gira_a_maquina():
     # CONTEXTO_DESIGN.md, 7.2: ele só avisa e fecha.
-    pop_up = re.search(r"<dialog.*?</dialog>", HTML, re.S).group(0)
+    pop_up = re.search(r'<dialog id="passagem".*?</dialog>', HTML, re.S).group(0)
     assert ">Continuar</button>" in pop_up
     assert "Jogar</button>" not in pop_up
     assert 'passagemContinuar.addEventListener("click", () => el.passagem.close())' in _js("app.js")

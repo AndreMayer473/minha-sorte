@@ -168,7 +168,8 @@ completam os ícones. O gabinete é `public/img/maquina.svg`. Favicon:
 | **Botão de texto** ("Trocar") | Texto na cor primária, sublinhado, sem fundo nem borda, altura mínima 48 px. Desativado durante a jogada: texto suave, sem sublinhado |
 | **Cartão** | Fundo superfície, borda decorativa, raio do rolo, `--sombra-cartao`: identificação, barra "Jogando como", resultado e histórico |
 | **Cartão de identificação** | Campo de apelido, mensagem de erro, aviso de privacidade e "Continuar" |
-| **Contador** | Sobre a página, em texto claro: rótulo ("Tentativas de hoje" ou "Jogadas extras de hoje", 4.2) e a quantidade em fonte de resultado |
+| **Contador** | Sobre a página, em texto claro: rótulo "Jogadas fora do histórico" e a quantidade em fonte de resultado. Escondido até a primeira tentativa do dia terminar (4.2) |
+| **Pop-up** (`.pop-up`) | `<dialog>` com borda dourada, título em fonte de título, texto e um botão primário na largura toda. Usado na passagem para a segunda etapa e no aviso do histórico |
 | **Medalha** | Círculo de `--tamanho-medalha` com um desenho a 66%, borda de 2 px. Em grupo, uma fica um pouco sobre a outra |
 | **Botão secundário** ("Qual era a minha chance em cada etapa?") | Texto na cor primária, borda primária, fundo transparente, altura mínima 48 px. Abre e fecha o detalhe (`aria-expanded`) |
 | **Campo de apelido** | Rótulo visível "Seu nome ou apelido", fonte 16 px, borda do campo, altura mínima 48 px, `maxlength` 20 |
@@ -200,7 +201,7 @@ aparece, e o foco vai para "Jogar".
 3. Máquina: gabinete com os 3 rolos, as placas na base e a alavanca à
    direita; a estrela, só na raríssima, sobreposta ao topo.
 4. Botão "Jogar", logo abaixo da máquina e com a mesma largura.
-5. Contador, abaixo do botão (4.2).
+5. Contador, abaixo do botão, só depois da primeira tentativa do dia (4.2).
 6. Linha da etapa, abaixo do contador (4.2).
 
 **Abaixo dos passos:** a área do resultado (cartão, botão de detalhe, aviso de
@@ -212,16 +213,23 @@ visíveis nos dois passos.
 - **Cada clique em "Jogar" gira uma etapa.** Sem trio na primeira, sai o
   resultado. Com trio, 0,8 s depois abre o pop-up da segunda etapa, e ela só
   gira com um novo clique em "Jogar".
-- **Pop-up da segunda etapa** (`<dialog>`, `.passagem`): borda dourada, as 3
+- **Pop-up da segunda etapa** (`<dialog>`, `.pop-up`): borda dourada, as 3
   medalhas do trio, o aviso (literal na 7.5 do código) e um botão
   "Continuar", que **só fecha** o aviso (Esc também). O foco vai para o "Jogar"
   da máquina, o único que gira a segunda. Surge em 0,4 s (sem animação com
   movimento reduzido) e não tem confete, que é dos resultados (4.3). Até a
   segunda terminar, "Trocar" fica desativado e o histórico, congelado.
-- **Contador:** "Tentativas de hoje 0" antes da primeira. Quando o servidor a
-  aceita, vira "Jogadas extras de hoje 0" e sobe 1 a cada tentativa seguinte,
-  sem total, porque a pessoa pode continuar jogando.
-- **Linha da etapa,** abaixo do contador, o único lugar que fala da etapa. Vazia,
+- **Contador:** "Jogadas fora do histórico", escondido antes da primeira
+  tentativa do dia. Com trio nela, aparece em 0 junto com o resultado, no fim
+  da segunda etapa; sem trio, só no "OK" do aviso do histórico. Depois sobe 1
+  quando o servidor aceita cada tentativa, sem total, porque a pessoa pode
+  continuar jogando. Na virada do dia some de novo (verificado a cada 10 s,
+  menos com jogada, segunda etapa ou aviso em aberto).
+- **Aviso do histórico** (pop-up): só na primeira tentativa do dia sem trio, 0,8 s
+  depois do resultado. Texto literal na 7.8 do código. "OK" (Esc também) fecha,
+  mostra o contador e leva o foco ao "Jogar"; não gira a máquina.
+- **Linha da etapa,** abaixo do contador, centralizada (no celular, equilibrada
+  em duas linhas), o único lugar que fala da etapa. Vazia,
   ela some e não ocupa espaço: parada, "A segunda etapa só acontece se
   sair um trio na primeira."; na 1ª etapa, vazia, e assim fica se não sair
   trio; com trio, "Saiu na primeira etapa:" com os 3 desenhos e
@@ -246,7 +254,7 @@ visíveis nos dois passos.
   na janela na parada. Não voltar a girar só com os símbolos sorteados:
   entregava o trio antes da parada.
 - O nome aparece na placa quando o rolo para; durante o giro ela fica vazia.
-- Onde: `public/js/animacao.js`; a pausa antes do pop-up, em `public/js/app.js`.
+- Onde: `public/js/animacao.js`; a pausa antes dos dois pop-ups, em `public/js/app.js`.
 
 ### 4.3 Resultado e efeitos
 
@@ -380,19 +388,24 @@ ajustado pelo usuário sem conflito.
   "Jogar" da máquina (26/12/2026). → 4.2.
 - **Sem o texto "Primeira etapa" no topo da máquina;** não voltar a ele
   (26/12/2026). → 4.2.
-- **A primeira tentativa do dia não entra no contador:** depois dela o texto
-  muda e a conta das seguintes começa do 0. Conta tentativas, não cliques
-  (26/12/2026). → 4.2.
+- **A primeira tentativa do dia não entra no contador,** que só aparece depois
+  dela, conta as seguintes a partir do 0 e conta tentativas, não cliques. Sem
+  "Tentativas de hoje": não voltar a ele (27/12/2026). → 4.2.
+- **Quem não ganha na primeira tentativa do dia recebe um aviso** de que as
+  próximas não aparecem no histórico, e o contador só aparece depois do "OK"
+  (27/12/2026). → 4.2.
+- **O contador tem um nome que se explica, "Jogadas fora do histórico";** não
+  voltar a "Jogadas extras de hoje" (27/12/2026). → 4.2.
 - **A quantidade de tentativas fica abaixo do botão "Jogar"** (26/12/2026).
   → 4.1.
 - **Uma tentativa na primeira etapa; a segunda, também única, só para quem
   forma trio na primeira** (26/12/2026). → 4.2.
-- **"Saiu na primeira etapa" fica abaixo de "Jogadas extras de hoje";** não
+- **"Saiu na primeira etapa" fica abaixo de "Jogadas fora do histórico";** não
   voltar ao topo da máquina (27/12/2026). → 4.1, 4.2.
 - **O nome do símbolo que saiu começa com maiúscula** ("Trevo", "Tucano"), nas
   placas e na linha da etapa; dentro de frase, o plural segue minúsculo
   (27/12/2026). → 3, 4.2.
-- **Sem espaço vazio abaixo de "Jogadas extras de hoje"**, nem com o resultado
+- **Sem espaço vazio abaixo de "Jogadas fora do histórico"**, nem com o resultado
   na tela nem durante o giro; não voltar a reservar altura ali (27/12/2026). → 4.2.
 
 ### 7.3 Histórico

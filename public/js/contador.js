@@ -1,11 +1,10 @@
-// Contador abaixo do botão "Jogar". A primeira tentativa do dia é a que vale
-// para o histórico: depois dela o rótulo muda e só as seguintes são contadas.
+// Contador "Jogadas fora do histórico", abaixo do botão "Jogar". A primeira
+// tentativa do dia é a que vale para o histórico: antes dela o contador fica
+// escondido, e depois só as seguintes são contadas.
 // O número vem sempre do servidor; o navegador só o lembra (localStorage) para
 // mostrar certo ao recarregar a página. Não limita nada: isso é do servidor.
 
 const CHAVE = "ms_contador";
-const ROTULO_ANTES = "Tentativas de hoje";
-const ROTULO_DEPOIS = "Jogadas extras de hoje";
 
 // A data de hoje em Brasília (invariante 16), como "2026-12-26".
 function hoje() {
@@ -24,16 +23,19 @@ function ler() {
   return guardado?.dia === hoje() && Number.isInteger(guardado.numero) ? guardado.numero : 0;
 }
 
-export function criarContador(rotulo, texto) {
-  function desenhar(numero) {
-    rotulo.textContent = numero === 0 ? ROTULO_ANTES : ROTULO_DEPOIS;
-    texto.textContent = String(Math.max(0, numero - 1));
-  }
-
+export function criarContador(bloco, texto) {
   return {
+    // Mostra na tela o que está guardado.
     atualizar() {
-      desenhar(ler());
+      const numero = ler();
+      bloco.hidden = numero === 0;
+      texto.textContent = String(Math.max(0, numero - 1));
     },
+    // Tira da tela um número antigo: aba aberta desde ontem, cookie apagado.
+    esconder() {
+      bloco.hidden = true;
+    },
+    // Só guarda: quem decide a hora de mostrar é o app.js.
     registrar(numero) {
       ultimo = { dia: hoje(), numero };
       try {
@@ -41,7 +43,6 @@ export function criarContador(rotulo, texto) {
       } catch {
         // sem armazenamento: o contador vale até recarregar a página
       }
-      desenhar(numero);
     },
   };
 }

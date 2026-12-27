@@ -12,7 +12,7 @@ import { criarHistorico } from "./historico.js";
 import { MENSAGEM_APELIDO_INVALIDO, validarApelido } from "./identificacao.js";
 import { criarImagemDoSimbolo, criarMedalha } from "./imagens.js";
 
-const PAUSA_ANTES_DO_AVISO_MS = 800; // tempo de ver o trio na máquina
+const PAUSA_ANTES_DO_AVISO_MS = 800; // tempo de ver o que saiu antes de abrir um pop-up
 const INTERVALO_CONTADOR_MS = 10_000;
 const TEXTO_ANTES_DE_JOGAR = "A segunda etapa só acontece se sair um trio na primeira.";
 const MENSAGEM_CAPTCHA_FALHOU =
@@ -53,6 +53,8 @@ const el = {
   passagemSimbolos: $("passagem-simbolos"),
   passagemLinhas: [$("passagem1"), $("passagem2")],
   passagemContinuar: $("passagem-continuar"),
+  avisoHistorico: $("aviso-historico"),
+  avisoHistoricoOk: $("aviso-historico-ok"),
   confetes: $("confetes"),
 };
 
@@ -64,7 +66,7 @@ const historico = criarHistorico({
 });
 
 const captcha = criarCaptcha($("captcha-widget"));
-const contador = criarContador($("contador-rotulo"), $("contador-texto"));
+const contador = criarContador($("contador"), $("contador-texto"));
 
 let apelido = null; // definido na identificação
 let jogando = false;
@@ -212,6 +214,7 @@ async function jogarSegunda() {
   try {
     await animarJogada(el.rolos, dados.etapa2, dados.simbolos_da_etapa2);
     mostrarResultado(dados);
+    contador.atualizar(); // com trio não há aviso: o contador aparece com o resultado
   } finally {
     destravar();
   }
@@ -226,13 +229,20 @@ async function tentar(tokenCaptcha) {
   try {
     const { ok, dados } = await jogar(apelido, tokenCaptcha);
     if (ok) {
+      const primeiraDoDia = dados.numero_tentativa === 1;
       contador.registrar(dados.numero_tentativa);
+      if (primeiraDoDia) contador.esconder(); // só aparece depois do resultado
+      else contador.atualizar();
       await girarPrimeira(dados);
       if (dados.etapa2) {
         pendente = dados;
         abrirPassagem(dados);
       } else {
         mostrarResultado(dados);
+        if (primeiraDoDia) {
+          await esperar(PAUSA_ANTES_DO_AVISO_MS);
+          el.avisoHistorico.showModal();
+        }
       }
     } else if (dados.erro === "apelido_invalido" || dados.erro === "apelido_bloqueado") {
       irParaIdentificacao(dados.mensagem);
@@ -287,6 +297,13 @@ el.passagem.addEventListener("close", () => {
   if (pendente) el.jogar.focus();
 });
 
+// Fechado o aviso (botão ou Esc), aparece o contador das próximas jogadas.
+el.avisoHistoricoOk.addEventListener("click", () => el.avisoHistorico.close());
+el.avisoHistorico.addEventListener("close", () => {
+  contador.atualizar();
+  el.jogar.focus({ preventScroll: true });
+});
+
 el.captchaConfirmar.addEventListener("click", () => tentar("local"));
 
 el.botaoDetalhe.addEventListener("click", () => {
@@ -295,9 +312,10 @@ el.botaoDetalhe.addEventListener("click", () => {
   el.botaoDetalhe.setAttribute("aria-expanded", String(abrir));
 });
 
-// Aba aberta na virada do dia: o contador volta a 0 junto com o histórico.
+// Aba aberta na virada do dia: o contador some junto com o histórico. Com a
+// tentativa ou o aviso em aberto, ele espera, para não aparecer antes da hora.
 setInterval(() => {
-  if (!jogando) contador.atualizar();
+  if (!jogando && !pendente && !el.avisoHistorico.open) contador.atualizar();
 }, INTERVALO_CONTADOR_MS);
 
 historico.iniciar();

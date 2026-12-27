@@ -94,7 +94,7 @@ a regra vigente é a deste arquivo e do de design.
   imports `src.…`, variáveis `KV_REST_API_*`, script Lua, `MULTI`, contagem por
   navegador, só a 1ª jogada no histórico e cookie HttpOnly/Secure. Jogada em
   0,1 a 0,3 s.
-- Medido em 27/12/2026: 614 testes passando em cerca de 5 s.
+- Medido em 27/12/2026: 615 testes passando em cerca de 5 s.
 - Medido em 27/12/2026 no Chrome headless, com as chaves de teste do
   Turnstile: aprovação (360 e 320 px), falha do widget, recusa pelo servidor
   (sem repetição infinita) e desafio interativo.
@@ -167,7 +167,7 @@ por padrão.
 | `tests/test_apelido.py` | Formato do apelido |
 | `tests/test_identificacao.py` | Cookie assinado e HMAC do IP |
 | `tests/test_filtro_apelido.py` | Filtro de palavrões: nomes que passam, palavrões e disfarces recusados, e toda palavra da lista é recusada |
-| `tests/test_tela.py` | Aviso de privacidade no HTML com o texto literal, antes do jogo; mensagem de apelido inválido igual à do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, um SVG por símbolo, JS sem `innerHTML`, cor hex só no `:root` do CSS |
+| `tests/test_tela.py` | Aviso de privacidade no HTML com o texto literal, antes do jogo; mensagem de apelido inválido igual à do servidor, contador abaixo do botão "Jogar" e linha da etapa abaixo dele, contador escondido no início, aviso do histórico só na primeira do dia sem trio, FAQ depois do histórico com números e categorias iguais aos do servidor e sem revelar o limite de tentativas, mapa de plurais do histórico = `PLURAIS`, máquina escondida até a identificação, um SVG por símbolo, JS sem `innerHTML`, cor hex só no `:root` do CSS |
 
 ## 4. Topologia dos arquivos
 
@@ -206,7 +206,7 @@ O servidor segue **MVC** (pedido do usuário, 26/12/2026):
 | `src/views/textos.py` | `linhas_resultado`, `linhas_passagem`, `linhas_detalhe`, `frase_historico`, `AVISO_LIMITE`, `MENSAGENS_DE_ERRO` | existe |
 | `src/views/respostas.py` | Monta o JSON: `resposta_tentativa`, `resposta_historico`, `resposta_erro`, `item_para_guardar`, `item_do_historico` | existe |
 | `public/index.html`, `public/css/estilo.css` | Página única e estilo; a Vercel serve `public/` direto | existe |
-| `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (tentativas de hoje e jogadas extras, 7.8), `captcha.js` (carrega o script da Cloudflare só quando o servidor pede; mostra e remove o widget), `imagens.js` (cria as imagens e medalhas; usado por `app.js`, `animacao.js` e `historico.js`) | existe |
+| `public/js/` | `app.js` (lógica da tela), `animacao.js` (só animação: rolos, `puxarAlavanca` e confetes), `api.js` (chamadas), `historico.js` (lista do dia), `identificacao.js` (confere o apelido, 7.9), `contador.js` (jogadas fora do histórico: `registrar` guarda, `atualizar` mostra, `esconder`; `app.js` decide quando mostrar, 7.8), `captcha.js` (carrega o script da Cloudflare só quando o servidor pede; mostra e remove o widget), `imagens.js` (cria as imagens e medalhas; usado por `app.js`, `animacao.js` e `historico.js`) | existe |
 | `public/img/` | `simbolos/*.svg` (5), `maquina.svg` (gabinete), `estrela.svg` e `sem-trio.svg` | existe |
 | `ferramentas/servidor_local.py` | Site inteiro no PC (seção 11) | existe |
 | `tests/` | pytest e `conftest.py` (cobertura na seção 3) | existe |
@@ -521,8 +521,14 @@ Frases (`{apelido}` e plurais da 7.2; onde: `frase_historico` em
   `src/models/dados/upstash.py`.
 - O contador da tela (`public/js/contador.js`) só mostra: o número vem do
   servidor e é lembrado no `localStorage` (`ms_contador`) com a data de
-  Brasília. A 1ª tentativa do dia não entra na conta: depois dela o rótulo
-  muda e o número mostrado é o do servidor menos 1. Não limita nada. Desenho: `CONTEXTO_DESIGN.md`, 4.2.
+  Brasília. A 1ª tentativa do dia não entra na conta: o rótulo é "Jogadas fora
+  do histórico", escondido até ela terminar, e o número mostrado é o do
+  servidor menos 1. Não limita nada. Desenho: `CONTEXTO_DESIGN.md`, 4.2.
+- Aviso do histórico, fixo em `public/index.html` (`aviso-historico`), em
+  pop-up só quando a 1ª tentativa do dia sai sem trio, literal:
+  - `As próximas jogadas de hoje não vão aparecer no histórico.`
+  - `Só a primeira do dia aparece em “Últimos resultados”, e a sua já está lá. As outras são apenas contadas, abaixo do botão “Jogar”.`
+  - botão `OK`
 - Aviso exibido em todo resultado, literal (`AVISO_LIMITE`
   em `src/views/textos.py`):
   - `Só a primeira tentativa do dia aparece no histórico. Você pode continuar jogando, mas as outras não aparecem nele.`

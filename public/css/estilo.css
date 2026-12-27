@@ -193,6 +193,8 @@ p { margin: 0; }
   align-items: center;
   justify-content: center;
   font-size: var(--fonte-pequena);
+  text-align: center;
+  text-wrap: balance; /* em duas linhas no celular, elas ficam parecidas */
   color: var(--cor-sobre-pagina-suave);
 }
 
@@ -531,9 +533,9 @@ p { margin: 0; }
 
 .faq__resposta ul { margin: 0; padding-left: var(--esp-5); }
 
-/* --- Aviso da segunda etapa (pop-up) ----------------------------------- */
+/* --- Pop-ups: segunda etapa e histórico -------------------------------- */
 
-.passagem {
+.pop-up {
   width: calc(100% - var(--esp-6));
   max-width: var(--largura-maquina);
   padding: var(--esp-5) var(--esp-4);
@@ -546,7 +548,7 @@ p { margin: 0; }
   box-shadow: var(--sombra-cartao);
 }
 
-.passagem[open] {
+.pop-up[open] {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -554,17 +556,17 @@ p { margin: 0; }
   animation: surgir 0.4s ease-out;
 }
 
-.passagem .botao-primario { align-self: stretch; }
-.passagem::backdrop { background: rgb(0 0 0 / 60%); }
+.pop-up .botao-primario { align-self: stretch; }
+.pop-up::backdrop { background: rgb(0 0 0 / 60%); }
 
-.passagem__simbolos { display: flex; gap: var(--esp-3); }
-.passagem__simbolos .medalha {
+.pop-up__simbolos { display: flex; gap: var(--esp-3); }
+.pop-up__simbolos .medalha {
   width: var(--esp-7);
   height: var(--esp-7);
   background: var(--cor-sorte-fundo);
   border-color: var(--cor-primaria);
 }
-.passagem__simbolos .medalha + .medalha { margin-left: 0; }
+.pop-up__simbolos .medalha + .medalha { margin-left: 0; }
 
 @keyframes surgir {
   from { transform: scale(0.8); opacity: 0; }
@@ -599,6 +601,6 @@ p { margin: 0; }
 
 /* Princípio 6: sem giro e sem confete com movimento reduzido */
 @media (prefers-reduced-motion: reduce) {
-  .item-historico--novo, .passagem[open] { animation: none; }
+  .item-historico--novo, .pop-up[open] { animation: none; }
   .confete { display: none; }
 }

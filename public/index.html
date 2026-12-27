@@ -55,8 +55,9 @@
           </div>
         </div>
         <button id="jogar" type="button" class="botao-primario botao-jogar">Jogar</button>
-        <p class="contador">
-          <span id="contador-rotulo">Tentativas de hoje</span>
+        <!-- Só aparece depois da primeira tentativa do dia -->
+        <p id="contador" class="contador" hidden>
+          <span>Jogadas fora do histórico</span>
           <strong id="contador-texto" class="contador__texto">0</strong>
         </p>
         <div id="etapa" class="etapa">
@@ -155,11 +156,17 @@
     </section>
   </main>
   <!-- Aviso de quem formou trio na primeira etapa. "Continuar" só fecha: quem gira a segunda é o "Jogar" da máquina. -->
-  <dialog id="passagem" class="passagem" aria-labelledby="passagem1" aria-describedby="passagem2">
-    <div id="passagem-simbolos" class="passagem__simbolos" aria-hidden="true"></div>
+  <dialog id="passagem" class="pop-up" aria-labelledby="passagem1" aria-describedby="passagem2">
+    <div id="passagem-simbolos" class="pop-up__simbolos" aria-hidden="true"></div>
     <p id="passagem1" class="cartao__titulo"></p>
     <p id="passagem2"></p>
     <button id="passagem-continuar" type="button" class="botao-primario" autofocus>Continuar</button>
+  </dialog>
+  <!-- Aviso de quem não formou trio na primeira tentativa do dia. O "OK" mostra o contador. -->
+  <dialog id="aviso-historico" class="pop-up" aria-labelledby="aviso-historico1" aria-describedby="aviso-historico2">
+    <p id="aviso-historico1" class="cartao__titulo">As próximas jogadas de hoje não vão aparecer no histórico.</p>
+    <p id="aviso-historico2">Só a primeira do dia aparece em “Últimos resultados”, e a sua já está lá. As outras são apenas contadas, abaixo do botão “Jogar”.</p>
+    <button id="aviso-historico-ok" type="button" class="botao-primario" autofocus>OK</button>
   </dialog>
   <div id="confetes" class="confetes" aria-hidden="true"></div>
 </body>
